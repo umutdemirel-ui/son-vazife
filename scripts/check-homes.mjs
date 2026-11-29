@@ -4,9 +4,12 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-c
 const browser = await chromium.launch({ executablePath: process.env.BROWSER, headless: true,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
-  const page = await browser.newPage({ viewport: { width: 980, height: 640 } });
+  const page = await browser.newPage({ viewport: { width: 980, height: 640 } }), consoleErrors = [];
   page.on("pageerror", error => console.error("PAGEERROR", error));
-  page.on("console", async msg => { if (msg.type() === "warning" || msg.type() === "error") console.error("CONSOLE", ...(await Promise.all(msg.args().map(a => a.jsonValue().catch(() => "error"))))); });
+  page.on("console", msg => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+    if (msg.type() === "warning" || msg.type() === "error") console.error("CONSOLE", msg.type(), msg.text());
+  });
   if (process.env.MISSING_RESIDENTS === '1') await page.route('**/assets/residents/**', route => route.abort());
   await page.route('**/src/game/engine.ts*', async route => {
     const res = await route.fetch(), body = await res.text();
@@ -14,10 +17,11 @@ try {
   });
   await page.goto(process.env.VILLAGE_URL || 'http://localhost:3000', { waitUntil: 'networkidle' });
   const btn = name => page.getByRole('button', { name, exact: true });
-  await btn('Oyuna başla').click(); await btn('Defteri aç').click();
-  await page.getByRole('radio', { name: /Hacı Arif/ }).check();
-  await btn('Kaydı iliştir').click(); await btn('Bekle').click(); await btn('Meydana çık').click();
-  try { await btn('Duraklat').waitFor(); } catch (e) { console.error((await page.locator('body').innerText()).slice(-2000)); throw e; }
+  await btn('KÖYE GİR').click();
+  try {
+    await btn('Duraklat').waitFor();
+    await page.waitForFunction(() => window.fixture?.assetsReady);
+  } catch (e) { console.error((await page.locator('body').innerText()).slice(-2000)); throw e; }
   assert.equal(await page.evaluate(() => {
     const event = new KeyboardEvent('keydown', {code: 'KeyW', ctrlKey: true, bubbles: true, cancelable: true});
     window.dispatchEvent(event);
@@ -63,8 +67,8 @@ try {
   });
   assert.deepEqual(lighting, [true, true, true, true, true], 'continuous lighting and opening-controlled projections');
   const result = await page.evaluate(async () => {
-    const { Vector3 } = await import('/node_modules/three/build/three.module.js');
     const e = window.fixture, failures = [];
+    const Vector3 = e.playerPos.constructor;
     for (const [i, h] of e.world.homes.entries()) {
       const front = new Vector3(0, 0, h.spec.d / 2).applyAxisAngle(new Vector3(0, 1, 0), h.spec.rotY).add(h.root.position);
       const before = front.clone(); e.resolveCollisions(before);
@@ -102,14 +106,14 @@ try {
   // Visible terrain rocks and tree trunks have solid footprints; broad billboard
   // foliage itself stays passable and does not create giant invisible walls.
   const scenery = await page.evaluate(async () => {
-    const THREE = await import('/node_modules/three/build/three.module.js');
     const e = window.fixture, samples = [];
+    const Vector3 = e.playerPos.constructor, Matrix4 = e.scene.matrixWorld.constructor;
     for (const name of ['Küçük çevre kayaları', 'Karaçam korusu', 'Sonbahar meşeleri']) {
       const mesh = e.scene.getObjectByName(name);
       if (!mesh) return { missing: name };
       for (let i = 0; i < Math.min(mesh.count, 20); i++) {
-        const matrix = new THREE.Matrix4(); mesh.getMatrixAt(i, matrix);
-        const pos = new THREE.Vector3().setFromMatrixPosition(matrix);
+        const matrix = new Matrix4(); mesh.getMatrixAt(i, matrix);
+        const pos = new Vector3().setFromMatrixPosition(matrix);
         if (pos.x < -72 || pos.x > 76 || pos.z < -78 || pos.z > 62) continue;
         const hit = e.world.colliders.some(c => !c.frame && pos.x >= c.minX && pos.x <= c.maxX && pos.z >= c.minZ && pos.z <= c.maxZ);
         if (!hit) samples.push([name, pos.x, pos.z]);
@@ -124,8 +128,8 @@ try {
     const e = window.fixture, h = e.world.homes[0];
     h.open = false; h.door.rotation.y = 0;
     const target = e.world.interactables.find(t => t.id === 'home_door_0');
-    const v = new (await import('/node_modules/three/build/three.module.js')).Vector3(0, 0, h.spec.d / 2 + 1.2);
-    v.applyAxisAngle(new (await import('/node_modules/three/build/three.module.js')).Vector3(0, 1, 0), h.spec.rotY).add(h.root.position);
+    const v = h.root.position.clone().set(0, 0, h.spec.d / 2 + 1.2);
+    v.applyAxisAngle(e.camera.up.clone().set(0, 1, 0), h.spec.rotY).add(h.root.position);
     e.playerPos.copy(v); e.resolveCollisions(e.playerPos);
     e.camera.position.copy(e.playerPos); e.camera.position.y += 1.66;
     e.scene.updateMatrixWorld(true);
@@ -139,7 +143,7 @@ try {
   assert.equal(ray, 'home_door_0', 'real ray must reach the door');
   await page.evaluate(() => { fixture.world.homes[0].open = true; fixture.world.outpostDoors.school.open = false; fixture.mosqueDoorOpen = true; fixture.triggerAutoSave(true); });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await btn('Devam et').click(); await btn('Duraklat').waitFor();
+  await btn('DEVAM ET').click(); await btn('Duraklat').waitFor();
   assert.deepEqual(await page.evaluate(() => [fixture.world.homes[0].open, fixture.world.outpostDoors.school.open, fixture.mosqueDoorOpen]), [true, false, true]);
   // A revision-one save made inside the first home must follow that home.
   await page.evaluate(() => {
@@ -148,7 +152,7 @@ try {
     localStorage.setItem(key, JSON.stringify(save));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await btn('Devam et').click(); await btn('Duraklat').waitFor();
+  await btn('DEVAM ET').click(); await btn('Duraklat').waitFor();
   const migrated = await page.evaluate(() => [fixture.playerPos.x, fixture.playerPos.z]);
   assert.ok(Math.abs(migrated[0] - 14) < 0.1 && Math.abs(migrated[1] - 3) < 0.1, `revision-one migration: ${migrated}`);
   // Revision three saved inside the old clinic must resume inside the new one.
@@ -158,7 +162,7 @@ try {
     localStorage.setItem(key, JSON.stringify(save));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await btn('Devam et').click(); await btn('Duraklat').waitFor();
+  await btn('DEVAM ET').click(); await btn('Duraklat').waitFor();
   const clinic = await page.evaluate(() => [fixture.playerPos.x, fixture.playerPos.z]);
   assert.ok(Math.abs(clinic[0] - 29) < 0.1 && Math.abs(clinic[1] + 9.4) < 0.1, `clinic migration: ${clinic}`);
   // Revision four saved inside the old office resumes in the upper village.
@@ -168,8 +172,9 @@ try {
     localStorage.setItem(key, JSON.stringify(save));
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await btn('Devam et').click(); await btn('Duraklat').waitFor();
+  await btn('DEVAM ET').click(); await btn('Duraklat').waitFor();
   const office = await page.evaluate(() => [fixture.playerPos.x, fixture.playerPos.z]);
   assert.ok(Math.abs(office[0] - 15.5) < 0.1 && Math.abs(office[1] + 57.6) < 0.1, `office migration: ${office}`);
+  assert.deepEqual(consoleErrors, [], 'browser console has no errors');
   console.log(`OK: ${result.count + 2} empty houses, doors, collisions and save restoration`);
 } finally { await browser.close(); }

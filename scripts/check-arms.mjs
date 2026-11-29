@@ -15,12 +15,8 @@ try {
   });
   await page.goto(process.env.VILLAGE_URL || 'http://localhost:3000', { waitUntil: 'networkidle' });
   const button = name => page.getByRole('button', { name, exact: true });
-  await button('Oyuna başla').click();
-  await button('Defteri aç').click();
-  await page.getByRole('radio', { name: /Hacı Arif/ }).check();
-  await button('Kaydı iliştir').click();
-  await button('Bekle').click();
-  await button('Meydana çık').click();
+  await button('KÖYE GİR').click();
+  await button('Duraklat').waitFor();
   await page.waitForFunction(() => window.fixture?.assetsReady);
   const result = await page.evaluate(() => {
     const e = window.fixture;
