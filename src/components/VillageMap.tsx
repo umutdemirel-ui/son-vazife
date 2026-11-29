@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { DistrictId } from '../game/types';
 import {
   CORE_HOME_CENTRES,
@@ -113,7 +114,14 @@ function LandmarkStamp({ id, name, x, z, index, discovered }: {
 
 /** An illustrated field map. Its road and marker coordinates stay tied to the walkable valley. */
 export function VillageMap({ discoveredDistricts, playerMapPos, showEscape }: VillageMapProps) {
+  const [zoom, setZoom] = useState(1);
   const scaleBar = 20 * SCALE_X;
+  const viewWidth = SHEET.width / zoom;
+  const viewHeight = SHEET.height / zoom;
+  const viewX = Math.max(0, Math.min(SHEET.width - viewWidth, toX(playerMapPos.x) - viewWidth / 2));
+  const viewY = Math.max(0, Math.min(SHEET.height - viewHeight, toY(playerMapPos.z) - viewHeight / 2));
+  const viewBox = zoom === 1 ? `0 0 ${SHEET.width} ${SHEET.height}` : `${viewX} ${viewY} ${viewWidth} ${viewHeight}`;
+  const zoomBy = (amount: number) => setZoom((value) => Math.max(1, Math.min(3, Number((value + amount).toFixed(1)))));
   return (
     <figure className="relative isolate w-full overflow-hidden border border-[#574938] bg-[#d7cbb0] p-2.5 shadow-[0_18px_44px_#15110d55] sm:p-3">
       <div className="pointer-events-none absolute inset-[5px] border border-[#8c795a]/55" />
@@ -128,8 +136,19 @@ export function VillageMap({ discoveredDistricts, playerMapPos, showEscape }: Vi
         </div>
       </figcaption>
 
+      <div className="relative z-10 flex flex-wrap items-center justify-end gap-1 border-b border-[#79684e]/45 px-1 py-1.5 font-mono text-[10px] uppercase tracking-[.1em] text-[#514534] sm:text-[9px]">
+        <span className="mr-1">Harita ölçeği</span>
+        <button type="button" aria-label="Haritayı uzaklaştır" onClick={() => zoomBy(-0.5)} disabled={zoom <= 1}
+          className="grid h-11 w-11 place-items-center border border-[#79684e]/70 bg-[#cbbd9d] text-lg disabled:opacity-45">−</button>
+        <output aria-live="polite" className="min-w-10 text-center">{zoom.toFixed(1)}×</output>
+        <button type="button" aria-label="Haritayı yakınlaştır" onClick={() => zoomBy(0.5)} disabled={zoom >= 3}
+          className="grid h-11 w-11 place-items-center border border-[#79684e]/70 bg-[#cbbd9d] text-lg disabled:opacity-45">+</button>
+        <button type="button" aria-label="Tam harita görünümü" onClick={() => setZoom(1)} disabled={zoom === 1}
+          className="h-11 border border-[#79684e]/70 bg-[#cbbd9d] px-3 disabled:opacity-45">Tümü</button>
+      </div>
+
       <svg
-        viewBox={`0 0 ${SHEET.width} ${SHEET.height}`}
+        viewBox={viewBox}
         className="relative z-0 mt-2 block h-auto w-full border border-[#72624a]/70"
         role="img"
         aria-labelledby="village-map-title village-map-description"

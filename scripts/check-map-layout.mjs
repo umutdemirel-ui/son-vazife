@@ -31,6 +31,17 @@ try {
     await notebook.click();
     await page.getByRole('button', { name: 'Köy Haritası', exact: true }).click();
     if (viewport.width === 390) await page.screenshot({ path: join(tmpdir(), 'son-vazife-map-phone.png') });
+    const mapSvg = page.locator('figure svg'), fitView = await mapSvg.getAttribute('viewBox');
+    const tapSize = await page.getByRole('button', { name: 'Haritayı yakınlaştır', exact: true }).evaluate(button => {
+      const r = button.getBoundingClientRect(); return [r.width, r.height];
+    });
+    assert.ok(tapSize.every(size => size >= 44), `Zoom control is large enough to tap at ${viewport.width}px: ${tapSize}`);
+    await page.getByRole('button', { name: 'Haritayı yakınlaştır', exact: true }).click();
+    if (viewport.width === 390) await page.screenshot({ path: join(tmpdir(), 'son-vazife-map-phone-zoom.png') });
+    assert.notEqual(await mapSvg.getAttribute('viewBox'), fitView, `Zoom-in changes map detail at ${viewport.width}px`);
+    assert.equal(await page.locator('figure output').innerText(), '1.5×');
+    await page.getByRole('button', { name: 'Tam harita görünümü', exact: true }).click();
+    assert.equal(await mapSvg.getAttribute('viewBox'), fitView, `Fit view restores complete map at ${viewport.width}px`);
     const layout = await page.evaluate(async () => {
       const map = document.querySelector('figure svg');
       if (!map) throw Error('Map SVG is missing');
