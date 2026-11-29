@@ -85,6 +85,36 @@ try {
     const end = await position();
     throw Error(`Natural waypoint walk did not reach ${x},${z}; position=${end.x},${end.z}`);
   };
+  const walkCollisionPath = async (targetX, targetZ) => {
+    const route = await page.evaluate(async ([tx, tz]) => {
+      const e = window.fixture, { groundHeightAt } = await import('/src/game/terrain.ts');
+      const step = 0.25, minX = -13.35, minZ = 3.35;
+      const nx = Math.floor(( -7.65 - minX) / step) + 1, nz = Math.floor((9.85 - minZ) / step) + 1;
+      const points = Array.from({ length: nx * nz }, (_, id) => {
+        const ix = id % nx, iz = Math.floor(id / nx), x = minX + ix * step, z = minZ + iz * step;
+        const p = new e.playerPos.constructor(x, groundHeightAt(x, z), z), before = p.clone();
+        e.resolveCollisions(p);
+        return before.distanceTo(p) < 0.05 ? [x, z] : null;
+      });
+      const startId = points.reduce((best, p, id) => p && Math.hypot(p[0] - e.playerPos.x, p[1] - e.playerPos.z) < Math.hypot(points[best]?.[0] - e.playerPos.x || Infinity, points[best]?.[1] - e.playerPos.z || Infinity) ? id : best, -1);
+      const endId = points.reduce((best, p, id) => p && Math.hypot(p[0] - tx, p[1] - tz) < Math.hypot(points[best]?.[0] - tx || Infinity, points[best]?.[1] - tz || Infinity) ? id : best, -1);
+      if (startId < 0 || endId < 0 || !points[startId] || !points[endId]) return { error: 'no walkable endpoints' };
+      const previous = new Int32Array(points.length).fill(-2), queue = [startId]; previous[startId] = -1;
+      for (let head = 0; head < queue.length && previous[endId] === -2; head++) {
+        const id = queue[head], ix = id % nx, iz = Math.floor(id / nx);
+        for (const next of [ix ? id - 1 : -1, ix + 1 < nx ? id + 1 : -1, iz ? id - nx : -1, iz + 1 < nz ? id + nx : -1]) {
+          if (next >= 0 && points[next] && previous[next] === -2) { previous[next] = id; queue.push(next); }
+        }
+      }
+      if (previous[endId] === -2) return { error: 'target is not connected to player by collision-free floor', start: points[startId] };
+      const path = [];
+      for (let id = endId; id >= 0; id = previous[id]) path.push(points[id]);
+      return { path: path.reverse() };
+    }, [targetX, targetZ]);
+    if (route.error) throw Error(`Candle approach route: ${route.error} ${JSON.stringify(route.start ?? '')}`);
+    for (let i = 2; i < route.path.length; i += 3) await walkPoint(...route.path[i], 0.38);
+    await walkPoint(...route.path.at(-1), 0.75);
+  };
   const walkTo = async (id, stopDistance = 1.8) => {
     for (let step = 0; step < 30; step++) {
       const s = await snapshot(id), distance = Math.hypot(s.pos[0] - s.target[0], s.pos[1] - s.target[1]);
@@ -152,8 +182,11 @@ try {
   const prepared = await snapshot('tenesir_slab');
   assert.equal(prepared.act, 2, 'all four supplies unlock the first washing stage');
   assert.equal(prepared.prepDone, true, 'the preparation step starts at the slab');
+  await walkCollisionPath(-12.04, 4.77);
+  await use('vigil_candle');
+  assert.equal(await page.evaluate(() => window.fixture.vigilLit), true, 'candle can be reached from the south aisle');
   assert.deepEqual(errors, []);
-  console.log('Natural keyboard and mouse route passed: spawn → first register → four supplies → return → first preparation step.');
+  console.log('Natural keyboard and mouse route passed: first register, four supplies, preparation, and candle target reachability.');
 } finally {
   await browser.close();
 }
