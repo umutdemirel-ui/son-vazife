@@ -31,6 +31,7 @@ try {
       desiredYaw: Math.atan2(e.playerPos.x - p.x, e.playerPos.z - p.z),
       desiredPitch: Math.atan2(p.y - e.camera.position.y, Math.hypot(p.x - e.playerPos.x, p.z - e.playerPos.z)),
       active: e.activeInteractId, body: e.initialBody, doorOpen: e.gasilDoorOpen,
+      act: e.act, prepDone: e.stepPrepDone, washStage: e.washStage,
     };
   }, id);
   const angleDiff = (to, from) => {
@@ -53,6 +54,36 @@ try {
     }
     await page.waitForTimeout(150);
     return snapshot(id);
+  };
+  const position = async () => page.evaluate(() => ({
+    x: window.fixture.playerPos.x, z: window.fixture.playerPos.z,
+    yaw: window.fixture.targetYaw, pitch: window.fixture.targetPitch,
+  }));
+  const facePoint = async (x, z) => {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const s = await position(), yaw = Math.atan2(s.x - x, s.z - z);
+      const dx = angleDiff(yaw, s.yaw), dy = -s.pitch;
+      if (Math.abs(dx) < 0.035 && Math.abs(dy) < 0.045) break;
+      const mx = Math.max(-180, Math.min(180, -dx / 0.0035));
+      const my = Math.max(-100, Math.min(100, -dy / 0.0035));
+      await page.mouse.move(490, 320);
+      await page.mouse.down();
+      await page.mouse.move(490 + mx, 320 + my, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(100);
+    }
+  };
+  const walkPoint = async (x, z, stopDistance = 0.9) => {
+    for (let step = 0; step < 40; step++) {
+      const s = await position();
+      if (Math.hypot(s.x - x, s.z - z) <= stopDistance) return;
+      await facePoint(x, z);
+      await page.keyboard.down('w');
+      await page.waitForTimeout(340);
+      await page.keyboard.up('w');
+    }
+    const end = await position();
+    throw Error(`Natural waypoint walk did not reach ${x},${z}; position=${end.x},${end.z}`);
   };
   const walkTo = async (id, stopDistance = 1.8) => {
     for (let step = 0; step < 30; step++) {
@@ -84,8 +115,45 @@ try {
   await walkTo('tenesir_slab', 2.3);
   await use('tenesir_slab');
   assert.equal((await snapshot('tenesir_slab')).body, 'slab');
+  await use('tenesir_slab');
+  const register = page.getByRole('dialog', { name: 'Cenaze kabul defteri' });
+  await register.waitFor();
+  const answers = await page.evaluate(async () =>
+    (await import('/src/game/registry.ts')).DELIVERY_FILES.case_arif.fields.map(field => field.answer),
+  );
+  for (const [index, answer] of answers.entries()) await page.getByRole('combobox').nth(index).selectOption(answer);
+  await page.getByRole('button', { name: 'Kaydı mühürle', exact: true }).click();
+  await register.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => window.fixture.autopsyCases.case_arif.completed), true);
+  for (const id of ['item_defter']) {
+    await walkTo(id, 2.3);
+    await use(id);
+    assert.equal(await page.evaluate(id => window.fixture.inventory.find(item => item.id === id.replace('item_', '')).collected, id), true, `${id} collected`);
+  }
+  const door = await walkTo('gasil_door', 2.2);
+  assert.equal(door.doorOpen, true, 'gasilhane door is open for the return route');
+  await walkPoint(-5.2, 5.2);
+  await walkPoint(-2, 5.2);
+  await walkPoint(-2, 0.8);
+  await walkTo('item_kefen', 2.3);
+  await use('item_kefen');
+  assert.equal(await page.evaluate(() => window.fixture.inventory.find(item => item.id === 'kefen').collected), true);
+  await walkPoint(0, 12, 1.8);
+  for (const id of ['item_sabun', 'item_ibrik']) {
+    await walkTo(id, 2.3);
+    await use(id);
+    assert.equal(await page.evaluate(id => window.fixture.inventory.find(item => item.id === id.replace('item_', '')).collected, id), true, `${id} collected`);
+  }
+  await walkPoint(0, 12, 1.8);
+  await walkPoint(-2, 5.2);
+  await walkPoint(-5.2, 5.2);
+  await walkTo('tenesir_slab', 2.3);
+  await use('tenesir_slab');
+  const prepared = await snapshot('tenesir_slab');
+  assert.equal(prepared.act, 2, 'all four supplies unlock the first washing stage');
+  assert.equal(prepared.prepDone, true, 'the preparation step starts at the slab');
   assert.deepEqual(errors, []);
-  console.log('Natural keyboard and mouse route passed: spawn → transfer bed → open gasilhane → marble slab.');
+  console.log('Natural keyboard and mouse route passed: spawn → transfer bed → gasilhane → seal first register → collect four preparation items.');
 } finally {
   await browser.close();
 }
