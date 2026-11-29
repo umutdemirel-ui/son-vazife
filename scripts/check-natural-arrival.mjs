@@ -153,7 +153,7 @@ try {
   assert.equal(prepared.act, 2, 'all four supplies unlock the first washing stage');
   assert.equal(prepared.prepDone, true, 'the preparation step starts at the slab');
   assert.deepEqual(errors, []);
-  console.log('Natural keyboard and mouse route passed: spawn → transfer bed → gasilhane → seal first register → collect four preparation items.');
+  console.log('Natural keyboard and mouse route passed: spawn → first register → four supplies → return → first preparation step.');
 } finally {
   await browser.close();
 }
