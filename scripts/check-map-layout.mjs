@@ -15,7 +15,7 @@ try {
     await page.route('**/src/game/engine.ts*', async route => {
       const response = await route.fetch(), source = await response.text();
       assert.ok(source.includes('this.startLoop();'));
-      await route.fulfill({ response, body: source.replace('this.startLoop();', 'this.startLoop(); this.requestPointerLockSafe = () => {};') });
+      await route.fulfill({ response, body: source.replace('this.startLoop();', 'this.startLoop(); window.fixture = this; window.publishHud = this.onHudUpdate.bind(this); this.onHudUpdate = state => { window.lastHudState = state; window.publishHud(state); }; this.requestPointerLockSafe = () => {};') });
     });
     await page.goto(process.env.VILLAGE_URL || 'http://localhost:3000', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'KÖYE GİR', exact: true }).click();
@@ -31,17 +31,65 @@ try {
     await notebook.click();
     await page.getByRole('button', { name: 'Köy Haritası', exact: true }).click();
     if (viewport.width === 390) await page.screenshot({ path: join(tmpdir(), 'son-vazife-map-phone.png') });
-    const layout = await page.evaluate(() => {
+    const layout = await page.evaluate(async () => {
       const map = document.querySelector('figure svg');
       if (!map) throw Error('Map SVG is missing');
       const r = map.getBoundingClientRect();
-      return { viewport: innerWidth, page: document.documentElement.scrollWidth, mapWidth: r.width, mapLeft: r.left, mapRight: r.right };
+      const player = window.lastHudState?.playerMapPos;
+      if (!player) throw Error('Player position has not reached the HUD');
+      const marker = map.querySelector('g[aria-label="Bulunduğunuz yer"]');
+      const arrow = marker?.querySelector('path');
+      if (!marker || !arrow) throw Error('Player marker is missing');
+      const { VALLEY } = await import('/src/game/valley.ts');
+      const [mx, my] = marker.getAttribute('transform').match(/-?\d+(?:\.\d+)?/g).map(Number);
+      const rotation = Number(arrow.getAttribute('transform').match(/-?\d+(?:\.\d+)?/)[0]);
+      const expectedX = 30 + ((player.x - VALLEY.x1) / (VALLEY.x2 - VALLEY.x1)) * 660;
+      const expectedY = 64 + ((player.z - VALLEY.z1) / (VALLEY.z2 - VALLEY.z1)) * 462;
+      return { viewport: innerWidth, page: document.documentElement.scrollWidth, mapWidth: r.width, mapLeft: r.left, mapRight: r.right,
+        markerX: mx, markerY: my, expectedX, expectedY, rotation, expectedRotation: -player.yaw * 180 / Math.PI };
     });
     assert.ok(layout.mapWidth > 250, `Map too narrow at ${viewport.width}px: ${JSON.stringify(layout)}`);
     assert.ok(layout.page <= viewport.width, `Horizontal page overflow at ${viewport.width}px: ${JSON.stringify(layout)}`);
+    assert.ok(Math.abs(layout.markerX - layout.expectedX) < 0.1 && Math.abs(layout.markerY - layout.expectedY) < 0.1,
+      `Map marker does not match player position at ${viewport.width}px: ${JSON.stringify(layout)}`);
+    assert.ok(Math.abs(layout.rotation - layout.expectedRotation) < 0.1,
+      `Map arrow does not match player heading at ${viewport.width}px: ${JSON.stringify(layout)}`);
+    if (viewport.width === 390) {
+      const before = await page.evaluate(() => window.lastHudState.playerMapPos);
+      await page.keyboard.press('Tab');
+      await page.keyboard.down('w');
+      await page.waitForTimeout(700);
+      await page.keyboard.up('w');
+      await page.keyboard.press('Tab');
+      await page.getByRole('button', { name: 'Köy Haritası', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Köy Haritası', exact: true }).click();
+      await page.waitForFunction(([x, z]) => Math.hypot(window.lastHudState.playerMapPos.x - x, window.lastHudState.playerMapPos.z - z) > 0.2, [before.x, before.z]);
+      const moved = await page.evaluate(() => {
+        const player = window.lastHudState.playerMapPos, marker = document.querySelector('figure svg g[aria-label="Bulunduğunuz yer"]');
+        const arrow = marker.querySelector('path'), [x, y] = marker.getAttribute('transform').match(/-?\d+(?:\.\d+)?/g).map(Number);
+        return { x, y, angle: Number(arrow.getAttribute('transform').match(/-?\d+(?:\.\d+)?/)[0]), player };
+      });
+      assert.notDeepEqual([moved.player.x, moved.player.z], [before.x, before.z], 'player actually moved before map refresh');
+      assert.ok(Math.abs(moved.x - (30 + ((moved.player.x - (-72)) / 148) * 660)) < 0.1);
+      assert.ok(Math.abs(moved.y - (64 + ((moved.player.z - (-78)) / 140) * 462)) < 0.1);
+      assert.ok(Math.abs(moved.angle + moved.player.yaw * 180 / Math.PI) < 0.1);
+      await page.keyboard.press('Tab');
+      await page.mouse.move(195, 422);
+      await page.mouse.down();
+      await page.mouse.move(225, 422, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+      const turnedYaw = await page.evaluate(() => window.lastHudState.playerMapPos.yaw);
+      assert.ok(Math.abs(turnedYaw - moved.player.yaw) > 0.03, 'mouse drag changes player heading');
+      await page.keyboard.press('Tab');
+      await page.getByRole('button', { name: 'Köy Haritası', exact: true }).click();
+      const turnedAngle = await page.locator('figure svg g[aria-label="Bulunduğunuz yer"] path').getAttribute('transform');
+      const angle = Number(turnedAngle.match(/-?\d+(?:\.\d+)?/)[0]);
+      assert.ok(Math.abs(angle + turnedYaw * 180 / Math.PI) < 0.1, 'map arrow rotates with player heading');
+    }
     assert.deepEqual(errors, [], `Browser errors at ${viewport.width}px`);
     await page.close();
-    console.log(`Map layout OK at ${viewport.width}×${viewport.height}: ${Math.round(layout.mapWidth)}px wide, no horizontal page overflow.`);
+    console.log(`Map OK at ${viewport.width}×${viewport.height}: ${Math.round(layout.mapWidth)}px wide, no overflow; marker matches position and heading.${viewport.width === 390 ? ' Walk-and-turn update passed.' : ''}`);
   }
 } finally {
   await browser.close();
