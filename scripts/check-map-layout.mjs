@@ -54,8 +54,8 @@ try {
       const { VALLEY } = await import('/src/game/valley.ts');
       const [mx, my] = marker.getAttribute('transform').match(/-?\d+(?:\.\d+)?/g).map(Number);
       const rotation = Number(arrow.getAttribute('transform').match(/-?\d+(?:\.\d+)?/)[0]);
-      const expectedX = 30 + ((player.x - VALLEY.x1) / (VALLEY.x2 - VALLEY.x1)) * 660;
-      const expectedY = 64 + ((player.z - VALLEY.z1) / (VALLEY.z2 - VALLEY.z1)) * 462;
+      const expectedX = 20 + ((player.x - VALLEY.x1) / (VALLEY.x2 - VALLEY.x1)) * 720;
+      const expectedY = 77 + ((player.z - VALLEY.z1) / (VALLEY.z2 - VALLEY.z1)) * 480;
       return { viewport: innerWidth, page: document.documentElement.scrollWidth, mapWidth: r.width, mapLeft: r.left, mapRight: r.right,
         markerX: mx, markerY: my, expectedX, expectedY, rotation, expectedRotation: -player.yaw * 180 / Math.PI };
     });
@@ -81,8 +81,8 @@ try {
         return { x, y, angle: Number(arrow.getAttribute('transform').match(/-?\d+(?:\.\d+)?/)[0]), player };
       });
       assert.notDeepEqual([moved.player.x, moved.player.z], [before.x, before.z], 'player actually moved before map refresh');
-      assert.ok(Math.abs(moved.x - (30 + ((moved.player.x - (-72)) / 148) * 660)) < 0.1);
-      assert.ok(Math.abs(moved.y - (64 + ((moved.player.z - (-78)) / 140) * 462)) < 0.1);
+      assert.ok(Math.abs(moved.x - (20 + ((moved.player.x - (-72)) / 148) * 720)) < 0.1);
+      assert.ok(Math.abs(moved.y - (77 + ((moved.player.z - (-78)) / 140) * 480)) < 0.1);
       assert.ok(Math.abs(moved.angle + moved.player.yaw * 180 / Math.PI) < 0.1);
       await page.keyboard.press('Tab');
       await page.mouse.move(195, 422);
