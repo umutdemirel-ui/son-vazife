@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="title">
+<title id="title">Kuzdağ köy arşivi damgası, 1993</title>
+<circle cx="50" cy="50" r="46" fill="#d7cdb7" fill-opacity=".88" stroke="#984438" stroke-width="3.2"/>
+<circle cx="50" cy="50" r="37" fill="none" stroke="#984438" stroke-width="1.7" stroke-dasharray="3 3"/>
+<path d="M50 18v10m-5-5h10M50 72v10m-5-5h10" stroke="#984438" stroke-width="1.6"/>
+<text x="50" y="46" text-anchor="middle" fill="#984438" font-family="monospace" font-size="12" font-weight="700" letter-spacing="1">KUZDAĞ</text>
+<text x="50" y="62" text-anchor="middle" fill="#984438" font-family="monospace" font-size="9" letter-spacing=".7">ARŞİV · 1993</text>
+</svg>

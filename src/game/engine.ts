@@ -1,5 +1,5 @@
 import { armSwing, createWorkHands } from './handRig';
-import { createHorrorFigures, disposeHorrorFigures } from './horrorFigures';
+import { createHorrorFigures, createJumpscareFace, disposeHorrorFigures } from './horrorFigures';
 import { requiredWashTool, washInstruction, type WashPerson, type WashTool } from './washing';
 import {newScrub,scrubStroke,SCRUB_STROKES,type ScrubProgress} from './scrubbing';
 import {newRitual,interactRitual,ritualObjective,workProblem,leaveUnwatched,type RitualState as FuneralDutyState} from './funeralDuty';
@@ -345,6 +345,7 @@ export class SonVazifeEngine {
   private extraWashes = { mahmut: 0, yolcu: 0 };
   private scareFigure: THREE.Object3D | null = null;
   private readonly horrorFigures = createHorrorFigures();
+  private readonly scareFace = createJumpscareFace();
   private scareTime = 0;
   private scareFatal = false;
   private nextScareTime = 45 + Math.random() * 45;
@@ -3460,24 +3461,33 @@ export class SonVazifeEngine {
   private startCreatureScare(source: THREE.Object3D, fatal = false): void {
     if (this.scareFigure) this.camera.remove(this.scareFigure);
     const figure = source.clone(true);
-    figure.visible = true; figure.position.set(0, -1.65, -1.5); figure.rotation.set(0, Math.PI, 0); figure.scale.setScalar(1);
-    this.camera.add(figure); this.scareFigure = figure; this.scareTime = 1.25; this.scareFatal = fatal;
+    figure.visible = true; figure.position.set(0, -1.6, -1.52); figure.rotation.set(0, Math.PI, 0); figure.scale.setScalar(1.08);
+    const face = this.scareFace.clone(true);
+    face.position.set(0, 1.72, 0.18);
+    figure.add(face);
+    this.camera.add(figure); this.scareFigure = figure; this.scareTime = 1.4; this.scareFatal = fatal;
     this.audio.playViolationSting();
   }
 
   private updateCreatureScare(dt: number): boolean {
     if (!this.scareFigure) return false;
     this.scareTime = Math.max(0, this.scareTime - dt);
-    const phase = 1.25 - this.scareTime;
-    this.scareFigure.position.z = -1.55 + Math.sin(Math.min(1, phase * 2) * Math.PI / 2) * 0.65;
-    this.scareFigure.rotation.z = Math.sin(phase * 22) * 0.10;
-    this.scareFigure.rotation.x = 0.12 + Math.sin(phase * 13) * 0.08;
+    const phase = 1.4 - this.scareTime;
+    const lunge = Math.sin(Math.min(1, phase * 1.85) * Math.PI / 2);
+    this.scareFigure.position.z = -1.62 + lunge * 0.88;
+    this.scareFigure.position.x = Math.sin(phase * 18) * 0.055;
+    this.scareFigure.rotation.z = Math.sin(phase * 28) * 0.14;
+    this.scareFigure.rotation.x = 0.16 + Math.sin(phase * 17) * 0.11;
+    this.scareFigure.rotation.y = Math.PI + Math.sin(phase * 19) * 0.13;
+    this.scareFigure.scale.setScalar(1.08 + lunge * 0.14);
     const head = this.scareFigure.getObjectByName('scare-head');
     const left = this.scareFigure.getObjectByName('scare-left');
     const right = this.scareFigure.getObjectByName('scare-right');
+    const jaw = this.scareFigure.getObjectByName('scare-jaw');
     if (head) head.rotation.z = Math.sin(phase * 9) * 0.17;
     if (left) left.rotation.x = -0.9 * Math.sin(Math.min(1, phase * 2) * Math.PI / 2);
     if (right) right.rotation.x = -0.9 * Math.sin(Math.min(1, phase * 2) * Math.PI / 2);
+    if (jaw) jaw.rotation.x = 0.25 + Math.max(0, Math.sin(phase * 13)) * 0.42;
     if (this.scareTime === 0) {
       this.camera.remove(this.scareFigure); this.scareFigure = null;
       if (this.scareFatal) {
@@ -4582,7 +4592,7 @@ export class SonVazifeEngine {
     });
     handGeometries.forEach(g => g.dispose()); handMaterials.forEach(m => m.dispose());
     if (this.scareFigure) this.camera.remove(this.scareFigure);
-    disposeHorrorFigures(this.horrorFigures);
+    disposeHorrorFigures([...this.horrorFigures, this.scareFace]);
     this.world.dispose();
     this.assets.dispose();
     this.textures.disposeAll();

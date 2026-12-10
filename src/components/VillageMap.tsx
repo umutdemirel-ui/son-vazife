@@ -77,8 +77,8 @@ export function VillageMap({ discoveredDistricts, playerMapPos, showEscape }: Vi
           <filter id="map-shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.1" floodColor="#241f18" floodOpacity=".34"/></filter>
         </defs>
         <g clipPath="url(#map-clip)">
-          <image href="/assets/maps/kuzdag-terrain.svg" x={MAP.x} y={MAP.y} width={MAP.width} height={MAP.height} preserveAspectRatio="none"/>
-          <image href="/assets/maps/kuzdag-settlement.svg" x={MAP.x} y={MAP.y} width={MAP.width} height={MAP.height} preserveAspectRatio="none"/>
+          <image href="/assets/maps/kuzdag-terrain-2026.svg" x={MAP.x} y={MAP.y} width={MAP.width} height={MAP.height} preserveAspectRatio="none"/>
+          <image href="/assets/maps/kuzdag-settlement-2026.svg" x={MAP.x} y={MAP.y} width={MAP.width} height={MAP.height} preserveAspectRatio="none"/>
 
           <MapText x={toX(-49)} y={toY(-48)} size={8.5}>KARAÇAMLIK</MapText>
           <MapText x={toX(62)} y={toY(15)} size={8}>DOĞU SIRTI</MapText>
@@ -109,7 +109,7 @@ export function VillageMap({ discoveredDistricts, playerMapPos, showEscape }: Vi
           </g>
         </g>
 
-        <image href="/assets/maps/kuzdag-archive-seal.svg" x="28" y="539" width="38" height="38"/>
+        <image href="/assets/maps/kuzdag-archive-seal-2026.svg" x="28" y="539" width="38" height="38"/>
         <g transform={`translate(${SHEET.width-43} 101)`}><text x="0" y="-13" textAnchor="middle" fontFamily="var(--mono), monospace" fontSize="11" fontWeight="700" fill="#382e22">K</text><path d="M0-8 7 9 0 5 -7 9Z" fill="#a23c32" stroke="#3f3025" strokeWidth="1"/><path d="M0 7v18" stroke="#3f3025" strokeWidth="1"/></g>
         <g transform="translate(637 556)"><path d="M0 0h76M0-4v8M76-4v8" stroke="#40372a" strokeWidth="1.4"/><text x="38" y="-7" textAnchor="middle" fontFamily="var(--mono), monospace" fontSize="9" fontWeight="700" fill="#40372a">20 METRE</text></g>
         <text x={SHEET.width/2} y={SHEET.height-13} textAnchor="middle" fontFamily="var(--mono), monospace" fontSize="8" letterSpacing="1.3" fill="#554937">ARŞİV KROKİSİ · KUZEY YUKARIDADIR · KIRMIZI OK YÖNÜNÜZÜ GÖSTERİR</text>

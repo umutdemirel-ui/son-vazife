@@ -32,19 +32,19 @@ function seeded(seed: number) {
 function forestMarkup() {
   const random = seeded(199311);
   const trees: string[] = [];
-  for (let i = 0; i < 250; i++) {
+  for (let i = 0; i < 390; i++) {
     const px = -70 + random() * 142;
     const pz = -75 + random() * 132;
     const outside = Math.hypot(px * 0.78, pz * 0.92) > 39;
     if (!(outside || pz < -51 || px < -47 || px > 47 || pz > 42) || random() < 0.18) continue;
     const scale = 0.68 + random() * 0.64;
     const s = n(scale), pxSvg = n(x(px)), pzSvg = n(y(pz));
-    const colors = ['#344137', '#455043', '#59604d'];
+    const colors = ['#26352e', '#354238', '#46503e', '#58604a'];
     const color = colors[i % colors.length];
-    trees.push(`<g transform="translate(${pxSvg} ${pzSvg}) scale(${s})" opacity=".94">
-      <path d="M0 7 4.8 9 0 11 -4.8 9Z" fill="#302a21" opacity=".24"/>
-      <path d="M0-8 -4.8 1.1 -2.7 1.1 -5.5 6.2 5.5 6.2 2.7 1.1 4.8 1.1Z" fill="${color}" stroke="#292c25" stroke-width=".7" stroke-linejoin="round"/>
-      <path d="M0-5.5V5.5M-2.7 1.1H2.7" stroke="#c8bea2" stroke-width=".55" opacity=".58"/><path d="M0 6v2.4" stroke="#68563f" stroke-width=".9"/>
+    trees.push(`<g transform="translate(${pxSvg} ${pzSvg}) scale(${s})" opacity=".97">
+      <path d="M0 7 5.7 10 0 12.5 -5.7 10Z" fill="#30271d" opacity=".34"/>
+      <path d="M0-9 -4.2-1.2 -2-1.2 -6 4.2 6 4.2 2-1.2 4.2-1.2Z" fill="${color}" stroke="#202a24" stroke-width=".85" stroke-linejoin="round"/>
+      <path d="M0-6.8 -2.4-2.2M0-3.3 -3.4 2.6M0-5.8 2.7-1.9M0-.9 3.5 2.9" stroke="#c8bea2" stroke-width=".48" opacity=".38"/><path d="M0 4v4" stroke="#65523b" stroke-width="1.1"/>
     </g>`);
   }
   return trees.join('\n');
@@ -58,14 +58,15 @@ const stream = `M${xy(-26,-80)} C${xy(-20,-55)} ${xy(-30,-34)} ${xy(-25,-18)} C$
 const terrain = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="title desc">
 <title id="title">Kuzdağ dağ köyü arazi görseli</title><desc id="desc">Sisli Anadolu dağları, orman, dere ve köy çevresindeki yamaçlar.</desc>
 <defs>
- <linearGradient id="land" x2=".08" y2="1"><stop stop-color="#929384"/><stop offset=".24" stop-color="#a9a791"/><stop offset=".58" stop-color="#b9ae93"/><stop offset="1" stop-color="#a69a7e"/></linearGradient>
- <linearGradient id="peak" x2="0" y2="1"><stop stop-color="#e1dccd"/><stop offset=".55" stop-color="#969586"/><stop offset="1" stop-color="#6f7669"/></linearGradient>
- <linearGradient id="water" x2="1" y2=".2"><stop stop-color="#465e5e"/><stop offset=".5" stop-color="#84988d"/><stop offset="1" stop-color="#526a69"/></linearGradient>
+ <linearGradient id="land" x2=".08" y2="1"><stop stop-color="#71776d"/><stop offset=".22" stop-color="#8f8d7b"/><stop offset=".56" stop-color="#aaa087"/><stop offset="1" stop-color="#887d69"/></linearGradient>
+ <linearGradient id="peak" x2="0" y2="1"><stop stop-color="#e7e1d1"/><stop offset=".34" stop-color="#b5b2a3"/><stop offset=".7" stop-color="#777d70"/><stop offset="1" stop-color="#545e54"/></linearGradient>
+ <linearGradient id="water" x2="1" y2=".2"><stop stop-color="#354b4c"/><stop offset=".5" stop-color="#84988d"/><stop offset="1" stop-color="#435a58"/></linearGradient>
  <pattern id="rock" width="7" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><path d="M0 0v8" stroke="#f0ead9" stroke-width="1" opacity=".31"/></pattern>
  <pattern id="waterLines" width="15" height="9" patternUnits="userSpaceOnUse"><path d="M0 3q4-3 8 0t8 0M-4 8q4-3 8 0t8 0" fill="none" stroke="#d2d9c8" stroke-width=".8" opacity=".55"/></pattern>
- <pattern id="grain" width="31" height="31" patternUnits="userSpaceOnUse"><circle cx="5" cy="7" r=".8" fill="#5e5140" opacity=".13"/><circle cx="24" cy="21" r=".7" fill="#8b7553" opacity=".13"/><path d="M11 29h5M27 4h2" stroke="#fff5df" stroke-width=".8" opacity=".38"/></pattern>
+ <pattern id="grain" width="31" height="31" patternUnits="userSpaceOnUse"><circle cx="5" cy="7" r=".8" fill="#5e5140" opacity=".22"/><circle cx="24" cy="21" r=".7" fill="#8b7553" opacity=".2"/><path d="M11 29h5M27 4h2" stroke="#fff5df" stroke-width=".8" opacity=".38"/><path d="M3 19h6M19 5h3" stroke="#322d25" stroke-width=".55" opacity=".14"/></pattern>
 </defs>
 <rect width="${W}" height="${H}" fill="url(#land)"/>
+<path d="M${xy(-76,-54)} Q${xy(-53,-65)} ${xy(-30,-55)} T${xy(8,-53)} T${xy(75,-50)} V${H} H0Z" fill="#5c685e" opacity=".48"/>
 <path d="${ridgeFill}" fill="url(#peak)"/><path d="${ridgeFill}" fill="url(#rock)" opacity=".94"/>
 <path d="M${ridgeLine}" fill="none" stroke="#f3ecda" stroke-width="2" opacity=".82"/>
 <path d="M${xy(-76,17)} Q${xy(-55,5)} ${xy(-59,-14)} T${xy(-72,-43)} L${xy(-78,-58)} V${xy(-78,62)}Z" fill="#6d7868" opacity=".56"/>
@@ -94,14 +95,15 @@ function road(lane: readonly number[], index: number, main: boolean) {
 }
 
 function roof(cx: number, cz: number, index: number, width: number, depth: number, yaw = 0) {
-  const colors = ['#51473c','#665448','#79644e','#8a7258','#5b5147'];
+  const colors = ['#443b32','#594638','#6c5140','#795d45','#50463c'];
   const w = width * avgScale, d = depth * avgScale, rotation = -yaw * 180 / Math.PI;
-  return `<g transform="translate(${n(x(cx))} ${n(y(cz))}) rotate(${n(rotation)})">
+  return `<g transform="translate(${n(x(cx))} ${n(y(cz))}) rotate(${n(rotation)})" filter="url(#shadow)">
     <path d="M${n(-w/2+1)} 3 0 ${n(-d/2+3)} ${n(w/2+1)} 3 ${n(w/2+2)} ${n(d/2+1)} 0 ${n(d/2+3)} ${n(-w/2)} ${n(d/2+1)}Z" fill="#30291f" opacity=".27"/>
-    <path d="M${n(-w/2)} 0 0 ${n(-d/2)} ${n(w/2)} 0 ${n(w/2)} ${n(d/2)} 0 ${n(d/2+2)} ${n(-w/2)} ${n(d/2)}Z" fill="${colors[index%colors.length]}" stroke="#332c23" stroke-width="1.2" stroke-linejoin="round"/>
-    <path d="M${n(-w/2)} 0 0 ${n(-d/2)} ${n(w/2)} 0" fill="none" stroke="#b49a73" stroke-width="1.35"/>
-    <path d="M${n(-w/2+2)} 2 0 1 ${n(w/2-2)} 2" fill="none" stroke="#d0bb95" stroke-width=".75" opacity=".7"/>
-    <path d="M0 ${n(-d/2+1)}V${n(d/2+1)}" stroke="#382d23" stroke-width=".7" opacity=".8"/>
+    <path d="M${n(-w/2)} 0 0 ${n(-d/2)} ${n(w/2)} 0 ${n(w/2)} ${n(d/2)} 0 ${n(d/2+2)} ${n(-w/2)} ${n(d/2)}Z" fill="${colors[index%colors.length]}" stroke="#29251f" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M${n(-w/2)} 0 0 ${n(-d/2)} ${n(w/2)} 0" fill="none" stroke="#b49a73" stroke-width="1.6"/>
+    <path d="M${n(-w/2+2)} 2 0 1 ${n(w/2-2)} 2" fill="none" stroke="#d0bb95" stroke-width=".85" opacity=".76"/>
+    ${Array.from({length:5},(_,i)=>`<path d="M${n(-w/2+3)} ${n(4+i*2)} 0 ${n(2+i*2)} ${n(w/2-3)} ${n(4+i*2)}" stroke="#b89c73" stroke-width=".45" opacity=".42"/>`).join('')}
+    <path d="M0 ${n(-d/2+1)}V${n(d/2+1)}" stroke="#382d23" stroke-width=".8" opacity=".9"/>
   </g>`;
 }
 
@@ -129,8 +131,8 @@ const archiveSeal = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 10
 
 await mkdir(outputDir, { recursive: true });
 await Promise.all([
-  writeFile(resolve(outputDir, 'kuzdag-terrain.svg'), terrain, 'utf8'),
-  writeFile(resolve(outputDir, 'kuzdag-settlement.svg'), settlement, 'utf8'),
-  writeFile(resolve(outputDir, 'kuzdag-archive-seal.svg'), archiveSeal, 'utf8'),
+  writeFile(resolve(outputDir, 'kuzdag-terrain-2026.svg'), terrain, 'utf8'),
+  writeFile(resolve(outputDir, 'kuzdag-settlement-2026.svg'), settlement, 'utf8'),
+  writeFile(resolve(outputDir, 'kuzdag-archive-seal-2026.svg'), archiveSeal, 'utf8'),
 ]);
 console.log(`Generated three original map assets in ${outputDir}`);

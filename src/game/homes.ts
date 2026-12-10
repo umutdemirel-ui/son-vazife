@@ -158,9 +158,11 @@ export function buildHome(spec: HomeSpec, number: number, ground: number, craft:
   block(root, craft.wood, 0.75, 0.35, 0.42, w / 2 - 0.55, 0.2, -d / 2 + 0.45, 1.0);
   block(root, craft.kilim, 1.4, 0.012, 0.8, 0, 0.09, 0.45);
   } else {
-    // A closed ceiling prevents the sealed upper storey from showing through.
-    block(root, craft.wood, w, .1, d, 0, height-.05, 0, 1.5);
+    // Furnishings for non-residential interiors are laid out elsewhere.
   }
+  // Close the walk-in room beneath the roof. Without this slab, the pitched roof
+  // is open at the ridge and the player sees the sky from inside the house.
+  block(root, craft.wood, w - 0.12, 0.12, d - 0.12, 0, height - 0.06, 0, 1.5);
   bakeStaticChildrenByMaterial(root, new Set<THREE.Object3D>([door]));
   const walls = [
     homeCollider(spec, 0, -d / 2, w, wall),

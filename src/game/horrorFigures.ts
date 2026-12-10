@@ -1,5 +1,42 @@
 import * as THREE from 'three';
 
+/** A camera-space ash mask makes even the scanned hooded figure read clearly in a fast close-up. */
+export function createJumpscareFace(): THREE.Group {
+  const face = new THREE.Group();
+  face.name = 'scare-face';
+  const hoodMat = new THREE.MeshStandardMaterial({ color: 0x080a0b, roughness: 1, side: THREE.DoubleSide });
+  const ashMat = new THREE.MeshStandardMaterial({ color: 0x8a8275, roughness: 1 });
+  const socketMat = new THREE.MeshBasicMaterial({ color: 0x050606 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xc8d0bd, toneMapped: false });
+  const mouthMat = new THREE.MeshBasicMaterial({ color: 0x100b0a });
+  const toothMat = new THREE.MeshStandardMaterial({ color: 0xbeb59f, roughness: .94 });
+  const hood = new THREE.Mesh(new THREE.SphereGeometry(.43, 20, 16), hoodMat);
+  hood.name = 'scare-hood'; hood.scale.set(1.06, 1.18, .78); face.add(hood);
+  const mask = new THREE.Mesh(new THREE.SphereGeometry(.285, 18, 14), ashMat);
+  mask.name = 'scare-mask'; mask.scale.set(.88, 1.12, .52); mask.position.set(0, -.025, .22); face.add(mask);
+  for (const side of [-1, 1]) {
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(.082, 12, 10), socketMat);
+    socket.position.set(side * .105, .045, .355); socket.scale.set(1.12, .84, .4); face.add(socket);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.027, 10, 8), eyeMat);
+    eye.position.set(side * .105, .047, .385); eye.name = 'scare-eye'; face.add(eye);
+  }
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 10), mouthMat);
+  mouth.name = 'scare-mouth'; mouth.position.set(0, -.16, .343); mouth.scale.set(1.2, .62, .42); face.add(mouth);
+  const jaw = new THREE.Group(); jaw.name = 'scare-jaw'; jaw.position.set(0, -.205, .335); face.add(jaw);
+  const chin = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 8), ashMat);
+  chin.scale.set(1.08, .48, .42); jaw.add(chin);
+  for (let i = 0; i < 5; i++) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(.035, .052, .025), toothMat);
+    tooth.position.set((i - 2) * .047, .015, .052); jaw.add(tooth);
+  }
+  const seamMat = new THREE.MeshStandardMaterial({ color: 0x37322c, roughness: 1 });
+  for (const side of [-1, 1]) {
+    const seam = new THREE.Mesh(new THREE.CylinderGeometry(.006, .012, .16, 5), seamMat);
+    seam.position.set(side * .205, -.12, .39); seam.rotation.z = side * -.28; face.add(seam);
+  }
+  return face;
+}
+
 /** Two original, lightweight apparitions. They are used for surprise encounters,
  * not as invisible damage sources or replacements for the existing patrols. */
 export function createHorrorFigures(): THREE.Group[] {

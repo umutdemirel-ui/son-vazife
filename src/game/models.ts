@@ -1867,65 +1867,104 @@ export interface WreckedMinibusRefs {
 
 export function createWreckedMinibus(textures: VillageTextures): WreckedMinibusRefs {
   const group = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xb7b2a4, roughness: 0.58, metalness: 0.32 });
-  const rustMat = new THREE.MeshStandardMaterial({ color: 0x4b2f21, roughness: 0.9, metalness: 0.25 });
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x2c3c47,
-    roughness: 0.18,
-    metalness: 0.1,
-    transparent: true,
-    opacity: 0.65,
-  });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x161719, roughness: 0.92 });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x565c63, roughness: 0.4, metalness: 0.8 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x9a9b8d, map: textures.plaster, roughness: .83, metalness: .16 });
+  const fadedMat = new THREE.MeshStandardMaterial({ color: 0x78796d, roughness: .92, metalness: .12 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0x8b4939, roughness: .88, metalness: .08 });
+  const rustMat = new THREE.MeshStandardMaterial({ color: 0x513326, roughness: .94, metalness: .28 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x242321, roughness: .88, metalness: .34 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x243138, roughness: .24, metalness: .08, transparent: true, opacity: .76 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x131415, roughness: .96 });
+  const hubMat = new THREE.MeshStandardMaterial({ color: 0x66645d, roughness: .68, metalness: .62 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xb9a46d, emissive: 0x533819, emissiveIntensity: .45, roughness: .42 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x53565a, roughness: .66, metalness: .76 });
+  const box = (parent: THREE.Object3D, material: THREE.Material, size: [number, number, number], at: [number, number, number], rz = 0) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+    mesh.position.set(...at); mesh.rotation.z = rz; mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
+  };
 
-  // Broken steel roadside guardrail beside bend
-  const rail1 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.18, 0.08), steelMat);
-  rail1.position.set(-2.4, 0.62, -2.1);
-  rail1.rotation.y = 0.28;
-  rail1.rotation.z = -0.18;
-  const post1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.12), steelMat);
-  post1.position.set(-3.8, 0.42, -1.6);
-  const post2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.12), steelMat);
-  post2.position.set(-1.1, 0.35, -2.5);
-  post2.rotation.x = 0.45;
-  group.add(rail1, post1, post2);
+  // A torn guardrail, bent uprights and fragments mark the point of impact.
+  const railA = box(group, steelMat, [2.55, .13, .09], [-2.05, .55, -2.1], -.2); railA.rotation.y = .3;
+  const railB = box(group, steelMat, [1.65, .13, .09], [-4.05, .36, -2.28], .14); railB.rotation.y = -.2;
+  box(group, steelMat, [.10, .72, .12], [-3.7, .35, -2.2], -.12);
+  const post = box(group, steelMat, [.12, .68, .12], [-1.1, .34, -2.5], .43); post.rotation.x = .35;
+  box(group, rustMat, [.34, .05, .15], [-2.55, .08, 2.12], -.28);
+  box(group, fadedMat, [.24, .035, .1], [1.9, .06, -1.72], .44);
 
-  // Tilted Minibus hull
   const bus = new THREE.Group();
-  bus.rotation.set(0.16, -0.45, -0.22);
-  bus.position.set(0.4, 0.28, 0.6);
-
-  const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.95, 1.95), bodyMat);
-  lowerHull.position.y = 0.75;
-  lowerHull.castShadow = true;
-  const upperCabin = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.88, 1.85), bodyMat);
-  upperCabin.position.set(-0.25, 1.62, 0);
-  upperCabin.castShadow = true;
-  const roofRack = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 1.5), rustMat);
-  roofRack.position.set(-0.25, 2.1, 0);
-  const windows = new THREE.Mesh(new THREE.BoxGeometry(3.54, 0.56, 1.88), glassMat);
-  windows.position.set(-0.25, 1.58, 0);
-  const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 2.02), rustMat);
-  bumper.position.set(2.2, 0.46, 0);
-  bumper.rotation.y = 0.14;
-  bus.add(lowerHull, upperCabin, roofRack, windows, bumper);
-
-  [
-    [-1.25, -0.95],
-    [-1.25, 0.95],
-    [1.35, -0.95],
-    [1.35, 0.95],
-  ].forEach(([wx, wz]) => {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 14), tireMat);
-    wheel.rotation.x = Math.PI / 2;
-    wheel.position.set(wx, 0.36, wz);
-    bus.add(wheel);
-  });
-
+  bus.name = 'Kaza yapmış eski minibüs';
+  bus.rotation.set(.12, -.42, -.24); bus.position.set(.4, .28, .6);
+  box(bus, bodyMat, [4.3, .94, 1.92], [0, .76, 0]);
+  for (const side of [-1, 1]) {
+    const z = side * .99;
+    box(bus, darkMetal, [4.05, .13, .08], [-.02, .34, z]);
+    box(bus, stripeMat, [3.6, .12, .035], [-.12, 1.02, side * 1.006]);
+    box(bus, fadedMat, [1.18, .15, .04], [1.35, .72, side * 1.015], side * -.12);
+  }
+  // Cabin with individually framed windows instead of the old glass-covered box.
+  box(bus, fadedMat, [3.1, .88, 1.78], [-.37, 1.62, 0]);
+  box(bus, bodyMat, [2.78, .08, 1.72], [-.40, 2.10, 0], -.035);
+  for (const side of [-1, 1]) {
+    const z = side * .914;
+    for (const [i, x] of [-1.18, -.22, .72].entries()) {
+      box(bus, darkMetal, [.82, .62, .045], [x, 1.64, z]);
+      if (!(side === 1 && i === 1)) box(bus, glassMat, [.72, .52, .018], [x, 1.64, z + side * .028]);
+      else for (const dx of [-.30, .18, .31]) {
+        const shard = new THREE.Mesh(new THREE.ConeGeometry(.09, .17, 3), glassMat);
+        shard.position.set(x + dx, 1.37, z + side * .05); shard.rotation.z = dx * 2.4; bus.add(shard);
+      }
+      box(bus, fadedMat, [.045, .65, .07], [x - .43, 1.64, z + side * .045]);
+      box(bus, fadedMat, [.045, .65, .07], [x + .43, 1.64, z + side * .045]);
+    }
+    // Open, twisted passenger door reveals the black cabin interior.
+    box(bus, darkMetal, [.72, 1.22, .055], [-1.73, 1.13, z + side * .035], side * -.12);
+    box(bus, glassMat, [.43, .38, .025], [-1.73, 1.47, z + side * .075], side * -.12);
+    box(bus, rustMat, [.08, 1.18, .08], [-2.08, 1.12, z + side * .02], side * -.36);
+  }
+  // Front windscreen and a branching impact crack. Front of the minibus is +X.
+  box(bus, darkMetal, [.055, .72, 1.66], [1.76, 1.63, 0]);
+  box(bus, glassMat, [.025, .59, 1.48], [1.80, 1.65, 0]);
+  box(bus, darkMetal, [.08, .72, .045], [1.83, 1.63, 0]);
+  const crackMat = new THREE.LineBasicMaterial({ color: 0xb5b1a4, transparent: true, opacity: .76 });
+  const crackPoints = [
+    [[1.82,1.92,-.12],[1.84,1.72,.02]], [[1.84,1.72,.02],[1.82,1.57,-.17]],
+    [[1.84,1.72,.02],[1.82,1.79,.28]], [[1.82,1.79,.28],[1.82,1.65,.43]],
+    [[1.82,1.72,.02],[1.82,1.55,.12]], [[1.82,1.55,.12],[1.82,1.44,.34]],
+  ];
+  const crackGeo = new THREE.BufferGeometry().setFromPoints(crackPoints.flat().map(([x,y,z]) => new THREE.Vector3(x,y,z)));
+  bus.add(new THREE.LineSegments(crackGeo, crackMat));
+  box(bus, rustMat, [.24, .25, 2.02], [2.10, .46, 0], -.08);
+  box(bus, darkMetal, [.12, .10, 2.12], [2.19, .32, 0], -.12);
+  for (const side of [-1, 1]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), lampMat);
+    lamp.position.set(2.14, .72, side * .73); bus.add(lamp);
+    const mirror = box(bus, rustMat, [.16, .12, .14], [1.27, 1.83, side * 1.07], side * .14);
+    mirror.rotation.x = side * .18;
+    box(bus, fadedMat, [.52, .045, .045], [1.15, 1.79, side * .98], side * .16);
+  }
+  // Four detailed tyres; the rear-right wheel has buckled outward.
+  for (const [wx, wz] of [[-1.3,-.98],[-1.3,.98],[1.27,-.98],[1.27,.98]] as const) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.37, .37, .25, 18), tireMat);
+    wheel.rotation.x = Math.PI / 2; wheel.position.set(wx, .37, wz); wheel.castShadow = true; bus.add(wheel);
+    if (wx > 0 && wz > 0) { wheel.position.x += .16; wheel.position.y -= .10; wheel.rotation.z = .4; }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, .265, 12), hubMat);
+    hub.rotation.x = Math.PI / 2; hub.position.copy(wheel.position); hub.position.z += Math.sign(wz) * .012; bus.add(hub);
+    for (let i=0;i<8;i++) {
+      const bolt = new THREE.Mesh(new THREE.SphereGeometry(.018, 6, 5), darkMetal);
+      const a = i * Math.PI / 4; bolt.position.set(wheel.position.x + Math.cos(a) * .12, wheel.position.y + Math.sin(a) * .12, wheel.position.z + Math.sign(wz) * .15); bus.add(bolt);
+    }
+  }
+  // Bent roof luggage rack and oil-black dents where the body folded inward.
+  for (const side of [-1,1]) {
+    const rack = box(bus, rustMat, [2.8,.07,.07], [-.35,2.23,side*.60], side*.06); rack.rotation.x = side*.09;
+    for (const x of [-1.55,.85]) box(bus, rustMat, [.08,.22,.08], [x,2.12,side*.60], side*.04);
+  }
+  const dentMat = new THREE.MeshStandardMaterial({ color: 0x554438, roughness: .98, metalness: .1 });
+  for (const [x,y,z,sx,sy,sz] of [[1.63,1.12,.86,.55,.28,.12],[-1.98,.68,-.91,.48,.20,.11],[.93,2.03,-.76,.62,.14,.12]] as const) {
+    const dent = new THREE.Mesh(new THREE.SphereGeometry(.5, 10, 7), dentMat);
+    dent.position.set(x,y,z); dent.scale.set(sx,sy,sz); dent.rotation.z = -.28; bus.add(dent);
+  }
   const hazardLight = new THREE.PointLight(0xff8e2b, 3.2, 8.5, 1.7);
-  hazardLight.position.set(2.25, 0.75, -0.72);
-  bus.add(hazardLight);
+  hazardLight.position.set(2.22, .76, -.72); bus.add(hazardLight);
   group.add(bus);
 
   // Manifest paper spilled on muddy ground beside open rear door
@@ -1936,6 +1975,11 @@ export function createWreckedMinibus(textures: VillageTextures): WreckedMinibusR
     new THREE.MeshStandardMaterial({ map: textures.plaster, color: 0xd9cfb6, roughness: 0.9 }),
   );
   manifestPaper.add(sheet);
+  const glassShardMat = new THREE.MeshStandardMaterial({ color: 0x78878a, roughness: .18, metalness: .08, transparent: true, opacity: .76, side: THREE.DoubleSide });
+  for (const [x,z,rz] of [[-1.65,1.55,-.35],[-1.27,1.87,.72],[-2.62,.95,-.18],[1.8,-1.45,.55]] as const) {
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(.15,.025,3),glassShardMat);
+    shard.rotation.set(Math.PI/2,0,rz); shard.position.set(x,.035,z); group.add(shard);
+  }
   group.add(manifestPaper);
 
   return { group, hazardLight, manifestPaper };
