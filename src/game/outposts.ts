@@ -38,7 +38,8 @@ export function buildOutposts(
     brass = finish(0xaa834e, 0.37),
     paper = finish(0xe2d6b8),
     red = finish(0x9d3e32),
-    bagCloth = finish(0x6c6c51);
+    bagCloth = finish(0x6c6c51),
+    darkWindow = finish(0x242b2b);
   const box = (cx: number, cz: number, w: number, d: number) =>
     colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
   const cyl = (
@@ -105,13 +106,30 @@ export function buildOutposts(
       const brace = block(shell, craft.wood, .09, .72, .12, side * (b.door / 2 + .25), h - .48, facadeZ + .025, 2.65);
       brace.rotation.z = side * -.62;
     }
-    bakeStaticChildrenByMaterial(shell, new Set<THREE.Object3D>(shell.children.filter((child) => child.userData.skipStaticBake)));
-    if (id === 'exchange') g.add(shell);
-    else {
-      const model = id === 'school' ? 'mektep' : 'istasyon';
-      g.add(art.mount(model, shell));
-      art.near(model, b.x, b.z, 50);
+    // Give the long side walls their own readable facade so these buildings
+    // keep their shape when approached from the district paths.
+    for (const side of [-1, 1]) {
+      const outerX = side * (w / 2 + .025);
+      block(shell, craft.limestone, .11, .23, d + .08, outerX, .13, 0, 2.2);
+      block(shell, craft.wood, .12, .13, d - .16, outerX, .39, 0, 2.4);
+      block(shell, craft.wood, .12, .13, d - .16, outerX, h - .15, 0, 2.4);
+      for (const z of [-d * .32, d * .32]) {
+        const y = Math.min(1.68, h * .57), ww = .82, wh = .72;
+        block(shell, darkWindow, .035, wh, ww, outerX + side * .018, y, z, 1.1);
+        for (const zs of [-1, 1]) block(shell, craft.wood, .09, wh + .14, .11, outerX + side * .055, y, z + zs * (ww / 2 + .035), 2.4);
+        for (const ys of [-1, 1]) block(shell, craft.wood, .09, .11, ww + .16, outerX + side * .055, y + ys * (wh / 2 + .035), z, 2.4);
+        block(shell, craft.wood, .055, wh, .06, outerX + side * .065, y, z, 2.8);
+        block(shell, craft.wood, .055, .055, ww, outerX + side * .065, y, z, 2.8);
+        for (const zs of [-1, 1]) {
+          const shutter = block(shell, craft.shutters[id === 'school' ? 0 : 2], .045, wh * .86, .23, outerX + side * .08, y, z + zs * .61, 1.2);
+          shutter.rotation.y = side * zs * .14;
+        }
+      }
     }
+    bakeStaticChildrenByMaterial(shell, new Set<THREE.Object3D>(shell.children.filter((child) => child.userData.skipStaticBake)));
+    // Always show the fresh procedural shell; the scanned legacy mektep and
+    // station GLBs were hiding these rebuilt walls and roof tiles on arrival.
+    g.add(shell);
     // Normally open to preserve the established routes. A real hinged leaf can also be closed.
     const pivot = new THREE.Group();
     pivot.position.set(-b.door / 2, 0.1, d / 2);
