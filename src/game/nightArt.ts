@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { releaseTemplate } from './workshopAssets';
 import { createModelLoader } from './modelLoader';
+import { addWatcherDetails } from './horrorFigures';
 
 export const NIGHT_MODELS = [
   'arif',
@@ -140,6 +141,7 @@ export function watcherFigure(art: NightArt, id: 'karabasma' | 'sis-gozcusu', fa
       g.add(joint);
       pivots.set(name, joint);
     }
+    addWatcherDetails(g,id);
   });
   return {
     root,

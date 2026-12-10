@@ -23,6 +23,7 @@ export function bakeStaticChildrenByMaterial(
 
   const collect = (obj: THREE.Object3D) => {
     if (skipSet && skipSet.has(obj)) return;
+    if (obj.userData.skipStaticBake) return;
     if (obj instanceof THREE.Light) return;
 
     const mesh = obj as THREE.Mesh;

@@ -5,7 +5,8 @@ import { OUTPOSTS, OUTPOST_IDS, RELAY, type Outpost } from './valley';
 import type { BoxCollider } from './collision';
 import { groundHeightAt } from './terrain';
 import { VisibilityCells } from './visibilityCells';
-import { VillageCraft, block, face, pitchedRoof, type PlateName } from './villageCraft';
+import { addTiledRoof } from './architecture';
+import { VillageCraft, block, face, type PlateName } from './villageCraft';
 import { bakeStaticChildrenByMaterial } from './meshBatch';
 import { createDistrictSignpost } from './models';
 
@@ -89,8 +90,22 @@ export function buildOutposts(
     block(shell, craft.lime[0], b.door, h - 2.32, 0.16, 0, 2.32 + (h - 2.32) / 2, d / 2 - 0.08, 2.2);
     block(shell, craft.lime[1], w, h, 0.16, 0, h / 2, -d / 2 + 0.08, 2.2);
     box(b.x, b.z - d / 2 + 0.08, w, 0.16);
-    pitchedRoof(shell, craft.tile, craft.tile, w + 0.6, d + 0.55, h, 0.92, w * 0.31);
-    bakeStaticChildrenByMaterial(shell);
+    addTiledRoof(shell, craft.tile, w + 0.6, d + 0.55, h, 0.92, w * 0.31, b.x * 13 + b.z);
+    // Rebuilt street-facing structure: exposed timber frame, stone plinth and
+    // a carved entrance lintel make these landmarks read as distinct buildings.
+    const facadeZ = d / 2 + .018;
+    block(shell, craft.limestone, w + .08, .25, .23, 0, .14, facadeZ, 2.4);
+    block(shell, craft.wood, .13, h - .18, .16, -w / 2 + .16, h / 2, facadeZ, 2.6);
+    block(shell, craft.wood, .13, h - .18, .16, w / 2 - .16, h / 2, facadeZ, 2.6);
+    block(shell, craft.wood, w - .22, .14, .17, 0, h - .12, facadeZ, 2.6);
+    block(shell, craft.wood, b.door + .36, .13, .2, 0, 2.3, facadeZ + .02, 2.7);
+    // Short diagonal braces in the upper corners hint at the village's
+    // half-timber construction without covering windows or the doorway.
+    for (const side of [-1, 1]) {
+      const brace = block(shell, craft.wood, .09, .72, .12, side * (b.door / 2 + .25), h - .48, facadeZ + .025, 2.65);
+      brace.rotation.z = side * -.62;
+    }
+    bakeStaticChildrenByMaterial(shell, new Set<THREE.Object3D>(shell.children.filter((child) => child.userData.skipStaticBake)));
     if (id === 'exchange') g.add(shell);
     else {
       const model = id === 'school' ? 'mektep' : 'istasyon';

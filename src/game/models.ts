@@ -4,8 +4,10 @@ import { watcherFigure, type NightArt } from './nightArt';
 import * as THREE from 'three';
 import { bakeStaticChildrenByMaterial } from './meshBatch';
 import { VillageCraft, block, face, pitchedRoof, type PlateName } from './villageCraft';
+import { addTiledRoof } from './architecture';
 import { AutopsyBodyRefs, createAutopsyCadaverOverlay } from './autopsy';
 import { VillageTextures } from './textures';
+import { addWatcherDetails } from './horrorFigures';
 
 interface SharedVillageMaterials {
   stoneMat: THREE.MeshStandardMaterial;
@@ -348,11 +350,7 @@ export function createAbandonedHouse(
   ceiling.position.y = rh + 0.1;
   g.add(ceiling);
 
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 1.9, 4), roofMat);
-  roof.rotation.y = Math.PI / 4;
-  roof.position.y = rh + 1.05;
-  roof.castShadow = true;
-  g.add(roof);
+  addTiledRoof(g, roofMat, rw + .72, rd + .72, rh, .98, 1.05, 317);
 
   // Porch facing +X
   const porchFloor = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 3.2), stoneMat);
@@ -559,7 +557,7 @@ export function createMosqueAndGasilhane(
   block(mosqueDoorPivot, craft.door, 0.1, 2.26, 1.5, 0, 1.13, 0.75);
   mosqueGroup.add(mosqueDoorPivot);
 
-  pitchedRoof(mosqueGroup, kiremitMat, kiremitMat, 7.55, 5.22, 4.43, 1.4, 1.48);
+  addTiledRoof(mosqueGroup, kiremitMat, 7.55, 5.22, 4.43, 1.4, 1.48, 609);
   block(mosqueGroup, timberMat, 7.5, 0.16, 5.19, 0, 4.4, 0);
   for (const z of [-1.3, 1.3]) craft.window(mosqueGroup, 3.42, 2.05, z, 0.82, 1.48, Math.PI / 2);
 
@@ -618,7 +616,7 @@ export function createMosqueAndGasilhane(
   gasilGroup.add(ceiling);
   const extendedRoof = new THREE.Group();
   extendedRoof.position.z = 0.6;
-  pitchedRoof(extendedRoof, kiremitMat, kiremitMat, rw + 0.86, rd + 2.02, rh + 0.2, 0.48, 1.52);
+  addTiledRoof(extendedRoof, kiremitMat, rw + 0.86, rd + 2.02, rh + 0.2, 0.48, 1.52, 621);
   block(extendedRoof, timberMat, rw + 0.81, 0.14, rd + 1.97, 0, rh + 0.16, 0);
   gasilGroup.add(extendedRoof);
 
@@ -1037,11 +1035,7 @@ export function createMuhtarHouse(textures: VillageTextures, craft: VillageCraft
   ceiling.position.y = rh + 0.1;
   g.add(ceiling);
 
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.9, 1.9, 4), roofMat);
-  roof.rotation.y = Math.PI / 4;
-  roof.position.y = rh + 1.1;
-  roof.castShadow = true;
-  g.add(roof);
+  addTiledRoof(g, roofMat, rw + .78, rd + .78, rh, .92, 1.25, 1041);
 
   const eastW = new THREE.Mesh(new THREE.BoxGeometry(0.24, rh, rd), plasterMat);
   eastW.position.set(rw / 2, rh / 2, 0);
@@ -1281,6 +1275,7 @@ export function createKaraBasma(): KaraBasmaRefs {
   eyeRight.position.set(0.065, 2.08, 0.2);
 
   root.add(lowerSkirt, torso, shoulders, hood, armL, armR, eyeLeft, eyeRight);
+  addWatcherDetails(root,'karabasma');
   return {
     root,
     cloakParts: [lowerSkirt, torso, shoulders, hood, armL, armR],
@@ -1509,11 +1504,7 @@ export function createClinicBuilding(
   ceiling.position.y = rh + 0.1;
   g.add(ceiling);
 
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.0, 4), roofMat);
-  roof.rotation.y = Math.PI / 4;
-  roof.position.y = rh + 1.15;
-  roof.castShadow = true;
-  g.add(roof);
+  addTiledRoof(g, roofMat, rw + .9, rd + .9, rh, 1.08, 1.35, 1512);
 
   // Walls (Doorway on West wall x = -rw/2, z: -0.8..0.8)
   const eastW = new THREE.Mesh(new THREE.BoxGeometry(0.24, rh, rd), tileMat);
@@ -1665,7 +1656,7 @@ export function createWatermillAndBridge(textures: VillageTextures, bridgeFinish
   block(millGroup,woodMat,.24,rh-2.3,1.6,rw/2,2.3+(rh-2.3)/2,0,1.5);
 
   // Uneven tiled eaves and a long ridge, rather than a pyramidal placeholder.
-  pitchedRoof(millGroup, roofMat, roofMat, rw + 0.65, rd + 0.65, rh, 0.9, 1.45);
+  addTiledRoof(millGroup, roofMat, rw + 0.65, rd + 0.65, rh, 0.9, 1.45, 1668);
   block(millGroup, woodMat, rw + 0.5, 0.13, 0.16, 0, rh, rd / 2 + 0.18, 1.8);
   block(millGroup, woodMat, rw + 0.5, 0.13, 0.16, 0, rh, -rd / 2 - 0.18, 1.8);
 
@@ -2015,5 +2006,6 @@ export function createSisGozcusu(): THREE.Group {
   eyeR.position.set(0.07, 2.28, 0.19);
 
   root.add(veil, head, eyeL, eyeR);
+  addWatcherDetails(root,'sis-gozcusu');
   return root;
 }

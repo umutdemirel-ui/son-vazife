@@ -1,10 +1,10 @@
 import { CEMETERY } from './cemetery';
 import type { BoxCollider } from './collision';
-import { CLINIC, MUHTAR, CORE_LANES, OUTER_LANES, OUTER_HOMES, OUTPOSTS, OUTPOST_IDS, mainRoadX, reservedGround } from './valley';
+import { CLINIC, MUHTAR, MAIN_LANES, CORE_LANES, OUTER_LANES, OUTER_HOMES, OUTPOSTS, OUTPOST_IDS, mainRoadX, reservedGround } from './valley';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { surfaceUrl, type Allocation } from './quality';
-import { VillageTextures } from './textures';
+import type { Allocation } from './quality';
+import type { VillageTextures } from './textures';
 
 /**
  * Deterministic heightfield for the expanded Kuzdağ Anatolian mountain valley.
@@ -19,17 +19,16 @@ function valleyHeight(x: number, z: number): number {
   const laneDistZ = z < -50 ? -50 - z : z > 42 ? z - 42 : 0;
   const edgeDist = Math.hypot(laneDistX, laneDistZ);
 
-  const ridgeDetail =
-    edgeDist > 2
-      ? (Math.sin(x * 0.085 + z * 0.06) * 1.15 + Math.cos(x * 0.045 - z * 0.075) * 1.45) *
-        Math.min(1, (edgeDist - 2) / 18)
-      : 0;
-  // Separate wooded ridges on the western and eastern slopes, rather than
-  // the old uniform circular wall. The broad valley floor remains walkable.
-  const ridgeRise = 1 - Math.exp(-Math.pow(edgeDist / 38, 1.75));
-  const westernRidge = 1.5 * Math.sin(z * 0.025 + 0.8) * Math.max(0, -x / 80);
-  const easternRidge = 2.2 * Math.cos(z * 0.032 - 0.3) * Math.max(0, x / 80);
-  const mountain = (21 + westernRidge + easternRidge) * ridgeRise + ridgeDetail * 1.25;
+  const ridgeDetail = edgeDist > 2
+    ? (Math.sin(x * .061 + z * .074) * 2.6 + Math.cos(x * .037 - z * .091) * 2.1
+      + Math.sin((x + z) * .13) * .65) * Math.min(1, (edgeDist - 2) / 15)
+    : 0;
+  // New broken ridgelines rise around the village in several bands, leaving
+  // the surveyed hamlet walkable while giving the playable map a real basin.
+  const ridgeRise = 1 - Math.exp(-Math.pow(edgeDist / 32, 1.62));
+  const westernRidge = 4.4 * Math.sin(z * .031 + .8) * Math.max(0, -x / 78);
+  const easternRidge = 5.6 * Math.cos(z * .044 - .3) * Math.max(0, x / 78);
+  const mountain = (34 + westernRidge + easternRidge) * ridgeRise + ridgeDetail * 1.4;
 
   // Gentle natural undulation along the village roads
   const gentleSlope = Math.sin(z * 0.055) * 0.14 + Math.cos(x * 0.065) * 0.08
@@ -146,11 +145,10 @@ export function buildMountainTerrainAndForest(
   const colliders: BoxCollider[] = [];
 
   // 1. Valley Terrain Mesh (340m x 340m)
-  const minimal = allocation === 'minimum',
-    compact = allocation !== 'full';
-  const size = minimal ? 252 : 340;
-  // Preserve grid spacing in the walkable valley; discard distant mountain rings, not doorstep precision.
-  const segs = minimal ? 78 : 104;
+  const minimal = allocation === 'minimum';
+  const size = minimal ? 286 : 360;
+  // A denser heightfield lets the new ridge folds and stream banks stay fully 3D.
+  const segs = minimal ? 92 : 156;
   const terrainGeo = new THREE.PlaneGeometry(size, size, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
 
@@ -161,28 +159,32 @@ export function buildMountainTerrainAndForest(
     pos.setY(i, groundHeightAt(vx, vz));
   }
   terrainGeo.computeVertexNormals();
-  // Muted grassy slopes outside the earthen village, inspired by the wooded
-  // uplands; the soil textures and surveyed pads still drive the ground.
+  // Painted directly into the mesh: damp earth, meadow grass, exposed stone,
+  // and pale high ridges. No old terrain image or repeated texture tile remains.
   const groundColors = new Float32Array(pos.count * 3);
+  const normals = terrainGeo.attributes.normal;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const distance = Math.hypot(x * 0.85, z * 0.8);
-    const green = THREE.MathUtils.smoothstep(distance, 14, 65) * (0.75 + 0.25 * Math.sin(x * 0.045 + z * 0.06));
-    groundColors[i * 3] = 1 - 0.19 * green;
-    groundColors[i * 3 + 1] = 1 - 0.07 * green;
-    groundColors[i * 3 + 2] = 1 - 0.22 * green;
+    const h = pos.getY(i), slope = 1 - normals.getY(i);
+    const meadow = THREE.MathUtils.smoothstep(distance, 18, 59) * (1 - THREE.MathUtils.smoothstep(h, 24, 43));
+    const bareRock = THREE.MathUtils.clamp((h - 13) / 35 + slope * .5, 0, .82);
+    const variation = .91 + .07 * Math.sin(x * .12 + z * .08) * Math.cos(z * .095 - x * .04);
+    const earth = [0.37, 0.295, 0.213];
+    const grass = [0.255, 0.335, 0.236];
+    const rock = [0.39, 0.38, 0.345];
+    for (let channel = 0; channel < 3; channel++) {
+      const valley = THREE.MathUtils.lerp(earth[channel], grass[channel], meadow);
+      groundColors[i * 3 + channel] = THREE.MathUtils.lerp(valley, rock[channel], bareRock) * variation;
+    }
   }
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(groundColors, 3));
 
   const terrainMat = new THREE.MeshStandardMaterial({
-    map: textures.ground,
     vertexColors: true,
-    normalMap: textures.groundNormal,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughness: 0.94,
-    metalness: 0.02,
-    color: 0xb2a58c,
-    roughnessMap: textures.groundRoughness,
+    roughness: .98,
+    metalness: 0,
+    color: 0xffffff,
   });
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
@@ -208,19 +210,20 @@ export function buildMountainTerrainAndForest(
       c = pos.getY(a + segs + 2);
     return u + v < 1 ? h + v * (b - h) + u * (d - h) : c + (1 - u) * (b - c) + (1 - v) * (d - c);
   };
-  // 2. Main Road + District Side Roads (shared wet cobblestone material)
+  // Shared fixed seed keeps the hand-placed stones, trees and meadow details stable.
+  let seed = 1337;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const dummy = new THREE.Object3D();
+  const tint = new THREE.Color();
+
+  // New earthen lanes are separate, shaped meshes with raised stone setts.
   const roadMat = new THREE.MeshStandardMaterial({
-    map: textures.road,
-    normalMap: textures.roadNormal,
-    normalScale: new THREE.Vector2(0.62, 0.62),
-    roughnessMap: textures.roadRoughness,
-    color: 0xb8a990,
-    roughness: 0.88,
-    metalness: 0.025,
+    color: 0xffffff,
+    roughness: .96,
+    metalness: .01,
     vertexColors: true,
-    transparent: !minimal,
-    depthWrite: minimal,
-    alphaTest: minimal ? 0.34 : 0,
+    transparent: false,
+    depthWrite: true,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -238,8 +241,9 @@ export function buildMountainTerrainAndForest(
       const lateral = uv.getX(i) - 0.5;
       const shoulder = Math.min(1, ((0.5 - Math.abs(lateral)) * width) / 0.68);
       const wheelRut = 0.12 * Math.exp(-Math.pow((Math.abs(lateral) * width - 0.77) / 0.23, 2));
-      const shade = 0.91 + 0.08 * shoulder - wheelRut;
-      color.set([shade, shade * 0.992, shade * 0.98, shoulder], i * 4);
+      const shade = .68 + .18 * shoulder - wheelRut;
+      const dry = .08 * Math.sin(p.getX(i) * 3.7 + p.getZ(i) * 1.9);
+      color.set([shade + dry, shade * .82 + dry * .7, shade * .65 + dry * .45, shoulder], i * 4);
       uv.setXY(i, p.getX(i) / 3.4, p.getZ(i) / 3.4);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(color, 4));
@@ -307,6 +311,33 @@ export function buildMountainTerrainAndForest(
 
   for (const lane of [...CORE_LANES, ...OUTER_LANES]) buildSideRoad(...lane);
 
+  // Thousands of individually shaded, shallow 3D stones form the old village
+  // tracks. Their stagger and hue changes remove the old flat tiled-road look.
+  const settGeo = new THREE.BoxGeometry(.34, .075, .31);
+  const routeStones: Array<{ x:number; z:number; y:number; yaw:number; scale:number; shade:number }> = [];
+  for (const [x1,z1,x2,z2,width] of [...MAIN_LANES,...CORE_LANES,...OUTER_LANES]) {
+    const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
+    const rows=Math.max(3,Math.floor(width/.36));
+    const steps=Math.max(2,Math.ceil(len/.47));
+    for(let step=0;step<=steps;step++){
+      const t=step/steps, stagger=(step%2)*.12;
+      for(let row=0;row<rows;row++){
+        if(rand()<.12)continue;
+        const side=(row-(rows-1)/2)*.37+stagger;
+        const px=x1+dx*t+side*Math.cos(yaw), pz=z1+dz*t-side*Math.sin(yaw);
+        if(Math.abs(px)>size*.48||Math.abs(pz)>size*.48)continue;
+        routeStones.push({x:px,z:pz,y:surfaceY(px,pz)+.064,yaw:yaw+(rand()-.5)*.14,scale:.83+rand()*.36,shade:.66+rand()*.32});
+      }
+    }
+  }
+  const settMat=new THREE.MeshStandardMaterial({color:0x8a7860,roughness:.94,metalness:.015});
+  const setts=new THREE.InstancedMesh(settGeo,settMat,routeStones.length);setts.name='Yeni üç boyutlu köy yolları';setts.receiveShadow=true;setts.castShadow=true;
+  routeStones.forEach((stone,i)=>{
+    dummy.position.set(stone.x,stone.y,stone.z);dummy.rotation.set((rand()-.5)*.05,stone.yaw,(rand()-.5)*.04);dummy.scale.set(stone.scale,.76+rand()*.48,stone.scale);dummy.updateMatrix();setts.setMatrixAt(i,dummy.matrix);
+    tint.setRGB(stone.shade,stone.shade*.93,stone.shade*.82);setts.setColorAt(i,tint);
+  });
+  setts.instanceMatrix.needsUpdate=true;if(setts.instanceColor)setts.instanceColor.needsUpdate=true;setts.computeBoundingSphere();setts.matrixAutoUpdate=false;setts.updateMatrix();scene.add(setts);disposables.push(setts,settGeo,settMat);
+
   // 2c. Mountain Stream Water along x ≈ -24
   const streamGeo = new THREE.PlaneGeometry(4.4, 172, 6, 80);
   streamGeo.rotateX(-Math.PI / 2);
@@ -332,16 +363,6 @@ export function buildMountainTerrainAndForest(
   streamWater.updateMatrix();
   scene.add(streamWater);
   disposables.push(streamGeo, streamMat);
-
-  // Deterministic PRNG for organic dressing
-  let seed = 1337;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-
-  const dummy = new THREE.Object3D();
-  const tint = new THREE.Color();
 
   // 2b. Roadside Cobble Curbs / Drainage Shoulder Stones (InstancedMesh)
   const curbGeo = new THREE.DodecahedronGeometry(0.24, 0);
@@ -454,71 +475,58 @@ export function buildMountainTerrainAndForest(
     const r = 0.22 * tree.scale;
     colliders.push({ minX: tree.x - r, maxX: tree.x + r, minZ: tree.z - r, maxZ: tree.z + r });
   }
-  // Two fixed crossed cutouts per tree: parallax as the player moves, one opaque/alpha-test
-  // draw for the whole stand, no billboard sorting or extra point lights on the low tier.
-  const plane = new THREE.PlaneGeometry(4.68, 8.72).translate(0, 4.36, 0);
-  const cross = plane.clone().rotateY(Math.PI / 2);
-  const pineGeo = mergeGeometries([plane, cross])!;
-  plane.dispose();
-  cross.dispose();
-  const pineMat = new THREE.MeshLambertMaterial({
-    color: 0xc1c7b7,
-    side: THREE.DoubleSide,
-    alphaTest: 0.32,
-  });
-  // Keep the same clearings and surveyed tree positions, but alternate conifer
-  // and broad-leaf silhouettes instead of repeating one identical cutout.
+  // Volumetric, low-poly pines and broadleaf trees replace every old crossed
+  // image-card tree. Trunks and layered crowns stay solid from every viewpoint.
   const pines = treeCoords.filter((_, i) => i % 4 !== 0);
   const oaks = treeCoords.filter((_, i) => i % 4 === 0);
-  const forest = new THREE.InstancedMesh(pineGeo, pineMat, pines.length);
-  forest.renderOrder = 9;
-  forest.name = 'Karaçam korusu';
-  forest.visible = false;
-  const pineMap = new THREE.TextureLoader().load(surfaceUrl('karacam', compact), () => {
-    forest.visible = true;
-  });
-  pineMap.colorSpace = THREE.SRGBColorSpace;
-  pineMat.map = pineMap;
+  const pineTrunkGeo = new THREE.CylinderGeometry(.105, .31, 7.4, 7).translate(0, 3.7, 0);
+  const pineCanopyParts: THREE.BufferGeometry[] = [];
+  for (const [radius,height,cy] of [[2.15,3.15,2.05],[1.72,3.0,4.18],[1.23,2.72,6.18]] as const) {
+    const layer = new THREE.ConeGeometry(radius,height,8,1);
+    layer.translate(0,cy,0); pineCanopyParts.push(layer);
+  }
+  const pineGeo = mergeGeometries(pineCanopyParts)!; pineCanopyParts.forEach(g=>g.dispose());
+  const trunkMat = new THREE.MeshStandardMaterial({color:0x443426,roughness:.98});
+  const pineMat = new THREE.MeshStandardMaterial({color:0x344437,roughness:1});
+  const trunks = new THREE.InstancedMesh(pineTrunkGeo,trunkMat,pines.length);
+  const forest = new THREE.InstancedMesh(pineGeo,pineMat,pines.length);
+  forest.name = 'Yeni üç boyutlu karaçam ormanı'; forest.castShadow = true; forest.receiveShadow = true;
+  trunks.name='Karaçam gövdeleri';trunks.castShadow=true;
   pines.forEach((tree, i) => {
-    dummy.position.set(tree.x, surfaceY(tree.x, tree.z) - 0.09, tree.z);
-    dummy.rotation.set(tree.leanX, tree.rot, tree.leanZ);
-    dummy.scale.set(tree.scale * (0.88 + rand() * 0.22), tree.scale, tree.scale);
+    const scale=tree.scale*(.9+rand()*.18), base=surfaceY(tree.x,tree.z)-.045;
+    dummy.position.set(tree.x,base,tree.z);dummy.rotation.set(tree.leanX,tree.rot,tree.leanZ);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
+    dummy.scale.set(scale*(.9+rand()*.17),scale,scale*(.9+rand()*.17));
     dummy.updateMatrix();
     forest.setMatrixAt(i, dummy.matrix);
-    const shade = 0.73 + rand() * 0.27;
-    tint.setRGB(shade, shade * 0.99, shade * 0.91);
+    const shade=.69+rand()*.31;tint.setRGB(shade,shade*(1.02+rand()*.08),shade*.86);
     forest.setColorAt(i, tint);
   });
-  forest.computeBoundingSphere();
-  forest.matrixAutoUpdate = false;
-  forest.updateMatrix();
-  scene.add(forest);
-  disposables.push(forest, pineGeo, pineMat, pineMap);
+  trunks.instanceMatrix.needsUpdate=true;trunks.computeBoundingSphere();
+  forest.instanceMatrix.needsUpdate=true;forest.computeBoundingSphere();forest.matrixAutoUpdate=false;forest.updateMatrix();
+  trunks.matrixAutoUpdate=false;trunks.updateMatrix();scene.add(trunks,forest);
+  disposables.push(trunks,forest,pineTrunkGeo,pineGeo,trunkMat,pineMat);
 
-  // One double-crossed oak sprite draw on each quality tier. The alpha-tested
-  // trunk has a real ground contact and never affects navigation or interactions.
-  const oakPlane = new THREE.PlaneGeometry(12.2, 8.6).translate(0, 4.3, 0);
-  const oakCross = oakPlane.clone().rotateY(Math.PI / 2);
-  const oakGeo = mergeGeometries([oakPlane, oakCross])!;
-  oakPlane.dispose(); oakCross.dispose();
-  const oakMat = new THREE.MeshLambertMaterial({ color: 0xc2c0a9, side: THREE.DoubleSide, alphaTest: 0.35 });
+  const oakTrunkGeo=new THREE.CylinderGeometry(.19,.37,4.8,8).translate(0,2.4,0);
+  const oakCanopyParts:THREE.BufferGeometry[]=[];
+  for(const [x,y,z,r] of [[0,5.45,0,1.78],[-1.18,4.65,.1,1.38],[1.1,4.78,.25,1.42],[.1,4.72,-1.18,1.32],[-.15,4.82,1.16,1.4]] as const){
+    const crown=new THREE.IcosahedronGeometry(r,1);crown.scale(1.1,.88,1);crown.translate(x,y,z);oakCanopyParts.push(crown);
+  }
+  const oakGeo=mergeGeometries(oakCanopyParts)!;oakCanopyParts.forEach(g=>g.dispose());
+  const oakTrunkMat=new THREE.MeshStandardMaterial({color:0x51402d,roughness:1});
+  const oakMat=new THREE.MeshStandardMaterial({color:0x6a7049,roughness:1});
+  const oakTrunks=new THREE.InstancedMesh(oakTrunkGeo,oakTrunkMat,oaks.length);
   const oakForest = new THREE.InstancedMesh(oakGeo, oakMat, oaks.length);
-  oakForest.name = 'Sonbahar meşeleri'; oakForest.visible = false;
-  const oakMap = new THREE.TextureLoader().load(surfaceUrl('autumn-oak', compact), () => { oakForest.visible = true; });
-  oakMap.colorSpace = THREE.SRGBColorSpace;
-  oakMat.map = oakMap;
+  oakForest.name = 'Yeni üç boyutlu sonbahar ağaçları';oakForest.castShadow=true;oakForest.receiveShadow=true;oakTrunks.castShadow=true;
   oaks.forEach((tree, i) => {
-    dummy.position.set(tree.x, surfaceY(tree.x, tree.z) - 0.05, tree.z);
-    dummy.rotation.set(tree.leanX, tree.rot, tree.leanZ);
-    dummy.scale.setScalar(tree.scale * 0.9); dummy.updateMatrix();
+    const base=surfaceY(tree.x,tree.z)-.035,scale=tree.scale*.9;
+    dummy.position.set(tree.x,base,tree.z);dummy.rotation.set(tree.leanX,tree.rot,tree.leanZ);dummy.scale.setScalar(scale);dummy.updateMatrix();oakTrunks.setMatrixAt(i,dummy.matrix);
     oakForest.setMatrixAt(i, dummy.matrix);
-    const shade = 0.72 + rand() * 0.2;
-    tint.setRGB(shade, shade * 0.98, shade * 0.86); oakForest.setColorAt(i, tint);
+    const shade=.76+rand()*.2;tint.setRGB(shade,shade*.98,shade*.82);oakForest.setColorAt(i,tint);
   });
-  oakForest.instanceMatrix.needsUpdate = true;
-  oakForest.computeBoundingSphere(); oakForest.matrixAutoUpdate = false; oakForest.updateMatrix();
-  scene.add(oakForest);
-  disposables.push(oakForest, oakGeo, oakMat, oakMap);
+  oakTrunks.instanceMatrix.needsUpdate=true;oakTrunks.computeBoundingSphere();oakTrunks.matrixAutoUpdate=false;oakTrunks.updateMatrix();
+  oakForest.instanceMatrix.needsUpdate=true;oakForest.computeBoundingSphere();oakForest.matrixAutoUpdate=false;oakForest.updateMatrix();
+  scene.add(oakTrunks,oakForest);
+  disposables.push(oakTrunks,oakForest,oakTrunkGeo,oakGeo,oakTrunkMat,oakMat);
 
   // 4. Instanced Mossy Mountain Boulders along edges, stream banks & slopes
   const rockGeo = new THREE.IcosahedronGeometry(0.65, minimal ? 0 : 1);

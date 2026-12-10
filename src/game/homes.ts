@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { bakeStaticChildrenByMaterial } from './meshBatch';
 import { houseFootprint, type BoxCollider } from './collision';
-import { block, face, pitchedRoof, type HouseStyle, type VillageCraft } from './villageCraft';
+import { addTiledRoof } from './architecture';
+import { block, face, type HouseStyle, type VillageCraft } from './villageCraft';
 
 export const HOME_FLOOR_HEIGHT = 0.08;
 
@@ -117,10 +118,15 @@ export function buildHome(spec: HomeSpec, number: number, ground: number, craft:
     for (const side of [-1, 1]) {
       block(root, craft.wood, 0.11, 1.55, 0.10, side * (w / 2 - 0.16), height + 0.775, d / 2, 2.2);
       craft.window(root, side * w * 0.24, height + 0.82, d / 2 + 0.04, 0.72, 0.92, 0, number % 2 ? craft.shutters[number % craft.shutters.length] : undefined);
+      // Hand-set diagonal braces give each facade a distinct half-timbered frame.
+      const brace = block(root, craft.wood, 0.09, 1.22, 0.09, side * w * 0.39, height + 0.78, d / 2 + 0.08, 1.5);
+      brace.rotation.z = side * -.47;
+      const counterBrace = block(root, craft.wood, 0.075, 0.84, 0.085, side * w * 0.12, height + 0.78, d / 2 + 0.085, 1.5);
+      counterBrace.rotation.z = side * .56;
     }
   }
   const roof = number % 4 === 1 ? craft.metalRoof : craft.roofVariants[number % craft.roofVariants.length];
-  pitchedRoof(root, roof, roof, w + 0.5, d + 0.5, roofY, 0.68 + (number % 3) * 0.08, Math.max(0.45, w * (spec.style === 'tas' ? 0.12 : 0.22)));
+  addTiledRoof(root, roof, w + 0.5, d + 0.5, roofY, 0.68 + (number % 3) * 0.08, Math.max(0.45, w * (spec.style === 'tas' ? 0.12 : 0.22)), number * 17);
   // Rough timber eaves and projecting lintels add depth without covering openings.
   block(root, craft.wood, w + 0.48, 0.12, 0.12, 0, roofY - 0.04, d / 2 + 0.18, 1.5);
   block(root, craft.wood, w + 0.48, 0.12, 0.12, 0, roofY - 0.04, -d / 2 - 0.18, 1.5);
@@ -163,7 +169,7 @@ export function buildHome(spec: HomeSpec, number: number, ground: number, craft:
   // Close the walk-in room beneath the roof. Without this slab, the pitched roof
   // is open at the ridge and the player sees the sky from inside the house.
   block(root, craft.wood, w - 0.12, 0.12, d - 0.12, 0, height - 0.06, 0, 1.5);
-  bakeStaticChildrenByMaterial(root, new Set<THREE.Object3D>([door]));
+  bakeStaticChildrenByMaterial(root, new Set<THREE.Object3D>([door, ...root.children.filter((child) => child.userData.skipStaticBake)]));
   const walls = [
     homeCollider(spec, 0, -d / 2, w, wall),
     homeCollider(spec, -w / 2, 0, wall, d), homeCollider(spec, w / 2, 0, wall, d),
