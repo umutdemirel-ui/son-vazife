@@ -313,27 +313,29 @@ export function buildMountainTerrainAndForest(
 
   // Thousands of individually shaded, shallow 3D stones form the old village
   // tracks. Their stagger and hue changes remove the old flat tiled-road look.
-  const settGeo = new THREE.BoxGeometry(.34, .075, .31);
+  const settGeo = new THREE.BoxGeometry(.32, .05, .29);
   const routeStones: Array<{ x:number; z:number; y:number; yaw:number; scale:number; shade:number }> = [];
   for (const [x1,z1,x2,z2,width] of [...MAIN_LANES,...CORE_LANES,...OUTER_LANES]) {
     const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
-    const rows=Math.max(3,Math.floor(width/.36));
-    const steps=Math.max(2,Math.ceil(len/.47));
+    const rows=Math.max(3,Math.floor(width/.28));
+    const steps=Math.max(2,Math.ceil(len/.30));
     for(let step=0;step<=steps;step++){
-      const t=step/steps, stagger=(step%2)*.12;
+      const t=step/steps, stagger=(step%2)*.045;
       for(let row=0;row<rows;row++){
-        if(rand()<.12)continue;
-        const side=(row-(rows-1)/2)*.37+stagger;
+        if(rand()<.025)continue;
+        const side=(row-(rows-1)/2)*.28+stagger;
         const px=x1+dx*t+side*Math.cos(yaw), pz=z1+dz*t-side*Math.sin(yaw);
         if(Math.abs(px)>size*.48||Math.abs(pz)>size*.48)continue;
-        routeStones.push({x:px,z:pz,y:surfaceY(px,pz)+.064,yaw:yaw+(rand()-.5)*.14,scale:.83+rand()*.36,shade:.66+rand()*.32});
+        // Sit the thin setts directly on the raised road mesh; the former
+        // offset left them visibly hovering with wide gaps between stones.
+        routeStones.push({x:px,z:pz,y:surfaceY(px,pz)+.077,yaw:yaw+(rand()-.5)*.045,scale:.94+rand()*.10,shade:.72+rand()*.22});
       }
     }
   }
   const settMat=new THREE.MeshStandardMaterial({color:0x8a7860,roughness:.94,metalness:.015});
   const setts=new THREE.InstancedMesh(settGeo,settMat,routeStones.length);setts.name='Yeni üç boyutlu köy yolları';setts.receiveShadow=true;setts.castShadow=true;
   routeStones.forEach((stone,i)=>{
-    dummy.position.set(stone.x,stone.y,stone.z);dummy.rotation.set((rand()-.5)*.05,stone.yaw,(rand()-.5)*.04);dummy.scale.set(stone.scale,.76+rand()*.48,stone.scale);dummy.updateMatrix();setts.setMatrixAt(i,dummy.matrix);
+    dummy.position.set(stone.x,stone.y,stone.z);dummy.rotation.set((rand()-.5)*.012,stone.yaw,(rand()-.5)*.012);dummy.scale.set(stone.scale,.88+rand()*.2,stone.scale);dummy.updateMatrix();setts.setMatrixAt(i,dummy.matrix);
     tint.setRGB(stone.shade,stone.shade*.93,stone.shade*.82);setts.setColorAt(i,tint);
   });
   setts.instanceMatrix.needsUpdate=true;if(setts.instanceColor)setts.instanceColor.needsUpdate=true;setts.computeBoundingSphere();setts.matrixAutoUpdate=false;setts.updateMatrix();scene.add(setts);disposables.push(setts,settGeo,settMat);
@@ -479,10 +481,11 @@ export function buildMountainTerrainAndForest(
   // image-card tree. Trunks and layered crowns stay solid from every viewpoint.
   const pines = treeCoords.filter((_, i) => i % 4 !== 0);
   const oaks = treeCoords.filter((_, i) => i % 4 === 0);
-  const pineTrunkGeo = new THREE.CylinderGeometry(.105, .31, 7.4, 7).translate(0, 3.7, 0);
+  const pineTrunkGeo = new THREE.CylinderGeometry(.105, .28, 6.4, 7).translate(0, 3.2, 0);
   const pineCanopyParts: THREE.BufferGeometry[] = [];
-  for (const [radius,height,cy] of [[2.15,3.15,2.05],[1.72,3.0,4.18],[1.23,2.72,6.18]] as const) {
-    const layer = new THREE.ConeGeometry(radius,height,8,1);
+  for (const [radius,height,cy] of [[1.78,1.92,1.95],[1.48,1.78,3.48],[1.12,1.62,4.82],[.76,1.48,5.82]] as const) {
+    const layer = new THREE.DodecahedronGeometry(1,0);
+    layer.scale(radius,height*.5,radius*.92);
     layer.translate(0,cy,0); pineCanopyParts.push(layer);
   }
   const pineGeo = mergeGeometries(pineCanopyParts)!; pineCanopyParts.forEach(g=>g.dispose());
