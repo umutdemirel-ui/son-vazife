@@ -125,8 +125,41 @@ export function buildHome(spec: HomeSpec, number: number, ground: number, craft:
       counterBrace.rotation.z = side * .56;
     }
   }
-  const roof = number % 4 === 1 ? craft.metalRoof : craft.roofVariants[number % craft.roofVariants.length];
-  addTiledRoof(root, roof, w + 0.5, d + 0.5, roofY, 0.68 + (number % 3) * 0.08, Math.max(0.45, w * (spec.style === 'tas' ? 0.12 : 0.22)), number * 17);
+  const roof = number % 7 === 2 ? craft.metalRoof : craft.roofVariants[number % craft.roofVariants.length];
+  const roofRise = 0.78 + (number % 3) * 0.09;
+  // Give each house a readable Anatolian gable instead of a box ending under
+  // a floating hip roof. Long and short ridges alternate across the hamlet.
+  const ridgeHalf = w * (number % 3 === 0 ? 0.2 : 0.39);
+  if (upper) {
+    const gable = new THREE.Shape();
+    gable.moveTo(-w / 2 + 0.06, 0);
+    gable.lineTo(w / 2 - 0.06, 0);
+    gable.lineTo(0, roofRise - 0.05);
+    gable.closePath();
+    const gableGeo = new THREE.ShapeGeometry(gable);
+    for (const side of [-1, 1]) {
+      const gableFace = new THREE.Mesh(gableGeo, upperFinish);
+      gableFace.name = 'Üçgen çatı alınlığı';
+      gableFace.position.set(0, roofY, side * (d / 2 - 0.025));
+      if (side < 0) gableFace.rotation.y = Math.PI;
+      gableFace.castShadow = true;
+      gableFace.receiveShadow = true;
+      root.add(gableFace);
+    }
+    // A small timber attic vent breaks up the broad plaster triangle.
+    block(root, craft.wood, 0.48, 0.09, 0.07, 0, roofY + roofRise * 0.42, d / 2 + 0.035, 1.4);
+    block(root, craft.wood, 0.08, 0.32, 0.07, 0, roofY + roofRise * 0.42, d / 2 + 0.035, 1.4);
+  }
+  addTiledRoof(root, roof, w + 0.5, d + 0.5, roofY, roofRise, ridgeHalf, number * 17);
+  // Two timber posts and a shallow tiled hood make the street entry legible
+  // from a distance while leaving the doorway and player path clear.
+  for (const side of [-1, 1]) {
+    const postX = side * (opening / 2 + 0.25);
+    block(root, craft.wood, 0.13, 2.22, 0.13, postX, 1.1, d / 2 + 0.62, 1.3);
+    block(root, craft.masonry, 0.28, 0.18, 0.28, postX, 0.09, d / 2 + 0.62, 1.2);
+  }
+  block(root, craft.wood, opening + 0.85, 0.13, 0.16, 0, 2.22, d / 2 + 0.62, 1.3);
+  block(root, roof, opening + 1.05, 0.12, 0.72, 0, 2.3, d / 2 + 0.58, 1.0);
   // Rough timber eaves and projecting lintels add depth without covering openings.
   block(root, craft.wood, w + 0.48, 0.12, 0.12, 0, roofY - 0.04, d / 2 + 0.18, 1.5);
   block(root, craft.wood, w + 0.48, 0.12, 0.12, 0, roofY - 0.04, -d / 2 - 0.18, 1.5);
@@ -178,3 +211,4 @@ export function buildHome(spec: HomeSpec, number: number, ground: number, craft:
   ];
   return { home: { root, door, spec, ground, open: false, doorCollider: homeCollider(spec, 0, d / 2, opening, wall) } satisfies Home, walls };
 }
+
