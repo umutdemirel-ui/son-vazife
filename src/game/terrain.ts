@@ -146,9 +146,9 @@ export function buildMountainTerrainAndForest(
 
   // 1. Valley Terrain Mesh (340m x 340m)
   const minimal = allocation === 'minimum';
-  const size = minimal ? 286 : 360;
+  const size = minimal ? 252 : 340;
   // A denser heightfield lets the new ridge folds and stream banks stay fully 3D.
-  const segs = minimal ? 92 : 156;
+  const segs = minimal ? 78 : 104;
   const terrainGeo = new THREE.PlaneGeometry(size, size, segs, segs);
   terrainGeo.rotateX(-Math.PI / 2);
 
@@ -159,32 +159,27 @@ export function buildMountainTerrainAndForest(
     pos.setY(i, groundHeightAt(vx, vz));
   }
   terrainGeo.computeVertexNormals();
-  // Painted directly into the mesh: damp earth, meadow grass, exposed stone,
-  // and pale high ridges. No old terrain image or repeated texture tile remains.
+  // Restore the previous muted meadow tint over the textured ground surface.
   const groundColors = new Float32Array(pos.count * 3);
-  const normals = terrainGeo.attributes.normal;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const distance = Math.hypot(x * 0.85, z * 0.8);
-    const h = pos.getY(i), slope = 1 - normals.getY(i);
-    const meadow = THREE.MathUtils.smoothstep(distance, 18, 59) * (1 - THREE.MathUtils.smoothstep(h, 24, 43));
-    const bareRock = THREE.MathUtils.clamp((h - 13) / 35 + slope * .5, 0, .82);
-    const variation = .91 + .07 * Math.sin(x * .12 + z * .08) * Math.cos(z * .095 - x * .04);
-    const earth = [0.37, 0.295, 0.213];
-    const grass = [0.255, 0.335, 0.236];
-    const rock = [0.39, 0.38, 0.345];
-    for (let channel = 0; channel < 3; channel++) {
-      const valley = THREE.MathUtils.lerp(earth[channel], grass[channel], meadow);
-      groundColors[i * 3 + channel] = THREE.MathUtils.lerp(valley, rock[channel], bareRock) * variation;
-    }
+    const green = THREE.MathUtils.smoothstep(distance, 14, 65) * (0.75 + 0.25 * Math.sin(x * 0.045 + z * 0.06));
+    groundColors[i * 3] = 1 - 0.19 * green;
+    groundColors[i * 3 + 1] = 1 - 0.07 * green;
+    groundColors[i * 3 + 2] = 1 - 0.22 * green;
   }
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(groundColors, 3));
 
   const terrainMat = new THREE.MeshStandardMaterial({
+    map: textures.ground,
     vertexColors: true,
-    roughness: .98,
-    metalness: 0,
-    color: 0xffffff,
+    normalMap: textures.groundNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.94,
+    metalness: 0.02,
+    color: 0xb2a58c,
+    roughnessMap: textures.groundRoughness,
   });
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
@@ -218,12 +213,17 @@ export function buildMountainTerrainAndForest(
 
   // New earthen lanes are separate, shaped meshes with raised stone setts.
   const roadMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: .96,
-    metalness: .01,
+    map: textures.road,
+    normalMap: textures.roadNormal,
+    normalScale: new THREE.Vector2(0.62, 0.62),
+    roughnessMap: textures.roadRoughness,
+    color: 0xb8a990,
+    roughness: 0.88,
+    metalness: 0.025,
     vertexColors: true,
-    transparent: false,
-    depthWrite: true,
+    transparent: !minimal,
+    depthWrite: minimal,
+    alphaTest: minimal ? 0.34 : 0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -310,34 +310,6 @@ export function buildMountainTerrainAndForest(
   };
 
   for (const lane of [...CORE_LANES, ...OUTER_LANES]) buildSideRoad(...lane);
-
-  // Thousands of individually shaded, shallow 3D stones form the old village
-  // tracks. Their stagger and hue changes remove the old flat tiled-road look.
-  const settGeo = new THREE.DodecahedronGeometry(.18, 0);
-  const routeStones: Array<{ x:number; z:number; y:number; yaw:number; scale:number; shade:number }> = [];
-  for (const [x1,z1,x2,z2,width] of [...MAIN_LANES,...CORE_LANES,...OUTER_LANES]) {
-    const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
-    const rows=Math.max(3,Math.floor(width/.28));
-    const steps=Math.max(2,Math.ceil(len/.30));
-    for(let step=0;step<=steps;step++){
-      const t=step/steps, stagger=(step%2)*.045;
-      for(let row=0;row<rows;row++){
-        const side=(row-(rows-1)/2)*.28+stagger;
-        const px=x1+dx*t+side*Math.cos(yaw), pz=z1+dz*t-side*Math.sin(yaw);
-        if(Math.abs(px)>size*.48||Math.abs(pz)>size*.48)continue;
-        // Sit the thin setts directly on the raised road mesh; the former
-        // offset left them visibly hovering with wide gaps between stones.
-        routeStones.push({x:px,z:pz,y:surfaceY(px,pz)+.077,yaw:yaw+(rand()-.5)*.15,scale:.94+rand()*.14,shade:.70+rand()*.24});
-      }
-    }
-  }
-  const settMat=new THREE.MeshStandardMaterial({color:0x817868,roughness:.98,metalness:0});
-  const setts=new THREE.InstancedMesh(settGeo,settMat,routeStones.length);setts.name='Yeni üç boyutlu köy yolları';setts.receiveShadow=true;setts.castShadow=true;
-  routeStones.forEach((stone,i)=>{
-    dummy.position.set(stone.x,stone.y,stone.z);dummy.rotation.set((rand()-.5)*.025,stone.yaw,(rand()-.5)*.025);dummy.scale.set(stone.scale,.12+rand()*.07,stone.scale*(.88+rand()*.24));dummy.updateMatrix();setts.setMatrixAt(i,dummy.matrix);
-    tint.setRGB(stone.shade,stone.shade*.93,stone.shade*.82);setts.setColorAt(i,tint);
-  });
-  setts.instanceMatrix.needsUpdate=true;if(setts.instanceColor)setts.instanceColor.needsUpdate=true;setts.computeBoundingSphere();setts.matrixAutoUpdate=false;setts.updateMatrix();scene.add(setts);disposables.push(setts,settGeo,settMat);
 
   // 2c. Mountain Stream Water along x ≈ -24
   const streamGeo = new THREE.PlaneGeometry(4.4, 172, 6, 80);
@@ -699,3 +671,4 @@ export function buildMountainTerrainAndForest(
     },
   };
 }
+
