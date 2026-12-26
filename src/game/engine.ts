@@ -1290,6 +1290,10 @@ export class SonVazifeEngine {
     this.camera.position.set(this.playerPos.x, this.playerPos.y + PLAYER_EYE_HEIGHT, this.playerPos.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     this.screen = 'playing';
+    if (this.funeralDuty?.body === 'done') {
+      this.finishFuneralDuty();
+      return;
+    }
     this.showCaption('Kaldığın yerden devam ediliyor...', 3.8);
     this.requestPointerLockSafe();
     this.pushHudState(true);
@@ -2156,7 +2160,17 @@ export class SonVazifeEngine {
       this.startWashAnimation(tool==='soap'?'soap':tool==='ewer'?'ewer':tool==='camphor'?'camphor':tool==='shroud'?'shroud':'cloth');
     }else if(id==='drain'||id==='discard')this.startWashAnimation('bucket');
     if(id==='slab'||id==='drain'||id==='discard')this.audio.playWaterPour();else this.audio.playPickup();
-    this.showCaption(result,5);this.syncVisualMeshes();this.triggerAutoSave(false);this.pushHudState(true);
+    this.showCaption(result,5);this.syncVisualMeshes();this.triggerAutoSave(false);
+    if(duty.body==='done'){this.finishFuneralDuty();return;}
+    this.pushHudState(true);
+  }
+
+  private finishFuneralDuty():void {
+    this.screen='ending_peace';
+    this.endingReason='Beş cenazeyi de usulünce hazırlayıp defnettin. Kuzdağ’daki gassallık vazifen sona erdi.';
+    if(document.pointerLockElement===this.renderer.domElement)document.exitPointerLock();
+    this.audio.playDawnSereneChord();
+    this.pushHudState(true);
   }
 
   private finishDutyWork():void {
@@ -4605,3 +4619,4 @@ export class SonVazifeEngine {
     }
   }
 }
+
