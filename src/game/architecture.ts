@@ -65,7 +65,7 @@ export function addTiledRoof(
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   parent.add(mesh);
   // Exposed ridge and eave courses create a distinct roof silhouette at street level.
-  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(.095, .12, w + .22, 7), tile);
+  const ridge = new THREE.Mesh(new THREE.CylinderGeometry(.095, .12, Math.min(w, ridgeHalf * 2 + .16), 7), tile);
   ridge.name = 'Kiremit mahya'; ridge.rotation.z = Math.PI / 2; ridge.position.set(0, y + rise + .035, 0); ridge.castShadow = true; parent.add(ridge);
   for (const side of [-1, 1]) {
     const eave = new THREE.Mesh(new THREE.BoxGeometry(w + .22, .11, .12), tile);

@@ -112,7 +112,15 @@ const settlement = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${
 <defs><filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.1" flood-color="#241f18" flood-opacity=".34"/></filter></defs>
 ${[...MAIN_LANES.map(a=>({a,main:true})),...CORE_LANES.map(a=>({a,main:false})),...OUTER_LANES.map(a=>({a,main:false}))].map(({a,main},i)=>road(a,i,main)).join('\n')}
 ${OUTER_HOMES.map(([cx,cz,yaw],i)=>roof(cx,cz,i+8,5.2+(i%3)*.4,4.3+(i%2)*.3,yaw)).join('\n')}
-${CORE_HOME_CENTRES.map(([cx,cz],i)=>roof(cx,cz,i,6.0+(i%2)*.4,5.0+(i%3)*.25)).join('\n')}
+${CORE_HOME_CENTRES.map(([cx,cz],i)=>{
+  // Match the street-facing rotations and dimensions of the walk-in houses.
+  const [width,depth,yaw] = [
+    [6.2,5.4,-Math.PI/2], [5.6,4.8,Math.PI/2], [5.8,5,-Math.PI/2+.08],
+    [6,5.2,Math.PI/2-.12], [6.4,5.4,-Math.PI*.6], [5.8,5,Math.PI*.45],
+    [6,5.2,-Math.PI*.25], [5.8,5,Math.PI*.35],
+  ][i];
+  return roof(cx,cz,i,width,depth,yaw);
+}).join('\n')}
 <g transform="translate(${n(x(0))} ${n(y(4))})" filter="url(#shadow)"><path d="M-18-2 0-13 18-2 15 11-15 11Z" fill="#675544" stroke="#332b23" stroke-width="1.6"/><path d="M-18-2 0-13 18-2M-13 0 0-8 13 0" fill="none" stroke="#c5ac83" stroke-width="1.6"/><circle cy="1" r="3.2" fill="#d0c5a8" stroke="#4a4032"/></g>
 <g transform="translate(${n(x(-10.5))} ${n(y(6))})" filter="url(#shadow)"><path d="M-14-6 0-15 14-6V10H-14Z" fill="#55473b" stroke="#302920" stroke-width="1.5"/><path d="M-14-6 0-15 14-6M-9-7 0-12 9-7" fill="none" stroke="#d4bd94" stroke-width="1.6"/><rect x="-3" y="-21" width="6" height="8" fill="#77644d" stroke="#302920"/><path d="M0-26v5m-2.5-2.5h5" stroke="#a44134" stroke-width="1.5"/></g>
 <g transform="translate(${n(x(CLINIC.x))} ${n(y(CLINIC.z))})" filter="url(#shadow)"><path d="M-13 6V-5L0-14 13-5V6Z" fill="#b7a889" stroke="#514635" stroke-width="1.4"/><path d="M0-8v10m-5-5h10" stroke="#a13d32" stroke-width="2"/></g>
@@ -136,3 +144,4 @@ await Promise.all([
   writeFile(resolve(outputDir, 'kuzdag-archive-seal-2026.svg'), archiveSeal, 'utf8'),
 ]);
 console.log(`Generated three original map assets in ${outputDir}`);
+
