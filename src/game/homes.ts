@@ -129,26 +129,27 @@ export function buildHome(spec: HomeSpec, number: number, ground: number, craft:
   const roofRise = 0.78 + (number % 3) * 0.09;
   // Give each house a readable Anatolian gable instead of a box ending under
   // a floating hip roof. Long and short ridges alternate across the hamlet.
-  const ridgeHalf = w * (number % 3 === 0 ? 0.2 : 0.39);
-  if (upper) {
+  const gabled = number % 3 !== 0;
+  const ridgeHalf = gabled ? (w + 0.5) / 2 : w * 0.2;
+  if (gabled) {
     const gable = new THREE.Shape();
-    gable.moveTo(-w / 2 + 0.06, 0);
-    gable.lineTo(w / 2 - 0.06, 0);
+    gable.moveTo(-d / 2 + 0.06, 0);
+    gable.lineTo(d / 2 - 0.06, 0);
     gable.lineTo(0, roofRise - 0.05);
     gable.closePath();
     const gableGeo = new THREE.ShapeGeometry(gable);
     for (const side of [-1, 1]) {
       const gableFace = new THREE.Mesh(gableGeo, upperFinish);
       gableFace.name = 'Üçgen çatı alınlığı';
-      gableFace.position.set(0, roofY, side * (d / 2 - 0.025));
-      if (side < 0) gableFace.rotation.y = Math.PI;
+      gableFace.position.set(side * (w / 2 - 0.025), roofY, 0);
+      gableFace.rotation.y = side * Math.PI / 2;
       gableFace.castShadow = true;
       gableFace.receiveShadow = true;
       root.add(gableFace);
     }
     // A small timber attic vent breaks up the broad plaster triangle.
-    block(root, craft.wood, 0.48, 0.09, 0.07, 0, roofY + roofRise * 0.42, d / 2 + 0.035, 1.4);
-    block(root, craft.wood, 0.08, 0.32, 0.07, 0, roofY + roofRise * 0.42, d / 2 + 0.035, 1.4);
+    block(root, craft.wood, 0.07, 0.09, 0.48, w / 2 + 0.035, roofY + roofRise * 0.42, 0, 1.4);
+    block(root, craft.wood, 0.07, 0.32, 0.08, w / 2 + 0.035, roofY + roofRise * 0.42, 0, 1.4);
   }
   addTiledRoof(root, roof, w + 0.5, d + 0.5, roofY, roofRise, ridgeHalf, number * 17);
   // Two timber posts and a shallow tiled hood make the street entry legible

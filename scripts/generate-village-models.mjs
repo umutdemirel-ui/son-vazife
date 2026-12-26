@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 
 // Deterministic, source-owned GLB village houses. Coordinates match the original
 // workshop catalogue: street side is +Z, width 6.68 m, ground at Y=0.
@@ -82,6 +83,32 @@ function build(style) {
   return groups;
 }
 
+// A small embedded atlas keeps the models self contained on both quality tiers.
+function makeAtlas() {
+  const size = 256, pixels = Buffer.alloc((size * 4 + 1) * size);
+  const palette = Object.values(colors);
+  const srgb = v => Math.round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055));
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const cell = Math.min(8, Math.floor(y / 64) * 3 + Math.min(2, Math.floor(x / 64)));
+    const color = palette[cell], variation = .95 + .035 * Math.sin(x * 1.7 + y * 2.3) + .015 * Math.cos(y * .8);
+    const offset = y * (size * 4 + 1) + 1 + x * 4;
+    for (let c = 0; c < 3; c++) pixels[offset + c] = srgb(color[c] * variation);
+    pixels[offset + 3] = 255;
+  }
+  const crc32 = data => {
+    let crc = 0xffffffff;
+    for (const b of data) { crc ^= b; for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); }
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const tag = Buffer.from(type), len = Buffer.alloc(4), crc = Buffer.alloc(4);
+    len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(Buffer.concat([tag, data])));
+    return Buffer.concat([len, tag, data, crc]);
+  };
+  const header = Buffer.alloc(13); header.writeUInt32BE(size); header.writeUInt32BE(size, 4); header[8] = 8; header[9] = 6;
+  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]), chunk('IHDR', header), chunk('IDAT', deflateSync(pixels)), chunk('IEND', Buffer.alloc(0))]);
+}
+
 function makeGlb(style) {
   const groups=build(style), bin=[], views=[], accessors=[], meshes=[], materials=[], nodes=[];
   const align=()=>{while(bin.length%4)bin.push(0);};
@@ -97,17 +124,39 @@ function makeGlb(style) {
     align(); const vo=bin.length; bin.push(...new Uint8Array(v.buffer));
     const count=v.length/3;
     views.push({buffer:0,byteOffset:vo,byteLength:v.byteLength,target:34962});
-    accessors.push({bufferView:views.length-1,componentType:5126,count,type:'VEC3',min:[-3.8,0,-3.6],max:[3.8,7,3.6]});
+    const min = [0,1,2].map(c => Math.min(...v.filter((_, i) => i % 3 === c)));
+    const max = [0,1,2].map(c => Math.max(...v.filter((_, i) => i % 3 === c)));
+    accessors.push({bufferView:views.length-1,componentType:5126,count,type:'VEC3',min,max});
     const p=accessors.length-1;
     align(); const no=bin.length; bin.push(...new Uint8Array(normals.buffer));
     views.push({buffer:0,byteOffset:no,byteLength:normals.byteLength,target:34962});
     accessors.push({bufferView:views.length-1,componentType:5126,count,type:'VEC3'});
-    meshes.push({name:`${style}-${name}`,primitives:[{attributes:{POSITION:p},material:materials.length,mode:4}]});
-    meshes.at(-1).primitives[0].attributes.NORMAL=accessors.length-1;
-    materials.push({name, pbrMetallicRoughness:{baseColorFactor:color,metallicFactor:0,roughnessFactor:name==='glass'?.72:.94},doubleSided:true});
+    const normal = accessors.length - 1;
+    const uv = new Float32Array(count * 2), cell = Object.keys(colors).indexOf(name);
+    for (let i = 0; i < count; i++) {
+      const axis = Math.abs(normals[i*3]) > .7 ? 2 : 0;
+      const vertical = Math.abs(normals[i*3+1]) > .7 ? 2 : 1;
+      const u = (v[i*3+axis] - min[axis]) / (max[axis] - min[axis] || 1);
+      const t = (v[i*3+vertical] - min[vertical]) / (max[vertical] - min[vertical] || 1);
+      uv[i*2] = ((cell % 3) * 64 + 3 + u * 58) / 256;
+      uv[i*2+1] = 1 - (Math.floor(cell / 3) * 64 + 3 + t * 58) / 256;
+    }
+    align(); const uo = bin.length; bin.push(...new Uint8Array(uv.buffer));
+    views.push({buffer:0,byteOffset:uo,byteLength:uv.byteLength,target:34962});
+    accessors.push({bufferView:views.length-1,componentType:5126,count,type:'VEC2'});
+    const uvIndex = accessors.length - 1;
+    const indices = new Uint32Array(Array.from({length:count}, (_, i) => i));
+    align(); const io = bin.length; bin.push(...new Uint8Array(indices.buffer));
+    views.push({buffer:0,byteOffset:io,byteLength:indices.byteLength,target:34963});
+    accessors.push({bufferView:views.length-1,componentType:5125,count,type:'SCALAR'});
+    meshes.push({name:`${style}-${name}`,primitives:[{attributes:{POSITION:p,NORMAL:normal,TEXCOORD_0:uvIndex},indices:accessors.length-1,material:materials.length,mode:4}]});
+    materials.push({name, pbrMetallicRoughness:{baseColorTexture:{index:0},metallicFactor:0,roughnessFactor:name==='glass'?.72:.94},doubleSided:true});
     nodes.push({name:`${style}-${name}`,mesh:meshes.length-1});
   }
-  const json={asset:{version:'2.0',generator:'Son Vazife Kuzdağ Village Model Builder'},scene:0,scenes:[{nodes:[nodes.length]}],nodes:[{name:style,children:nodes.map((_,i)=>i)} ,...nodes],meshes,materials,accessors,bufferViews:views,buffers:[{byteLength:bin.length}]};
+  const atlas = makeAtlas(); align(); const atlasOffset = bin.length; bin.push(...atlas);
+  views.push({buffer:0,byteOffset:atlasOffset,byteLength:atlas.length});
+  const imageView = views.length - 1; align();
+  const json={asset:{version:'2.0',generator:'Son Vazife Kuzdağ Village Model Builder'},scene:0,scenes:[{nodes:[nodes.length]}],nodes:[...nodes,{name:style,children:nodes.map((_,i)=>i)}],meshes,materials,accessors,bufferViews:views,images:[{bufferView:imageView,mimeType:'image/png'}],textures:[{source:0}],buffers:[{byteLength:bin.length}]};
   let js=Buffer.from(JSON.stringify(json)); while(js.length%4)js=Buffer.concat([js,Buffer.from(' ')]);
   const binary=Buffer.from(bin); while(binary.length%4) { /* already aligned */ break; }
   const total=12+8+js.length+8+binary.length, head=Buffer.alloc(12); head.write('glTF'); head.writeUInt32LE(2,4);head.writeUInt32LE(total,8);
@@ -125,3 +174,4 @@ for (const style of ['cumba','himis','tas']) {
   await writeFile(join(out,'compact',`${style}.glb`),glb);
 }
 console.log('Generated six named Kuzdağ house GLB assets.');
+
