@@ -1,4 +1,5 @@
-import { buildHome, type Home } from './homes';
+import type { Home } from './homes';
+import blenderHouses from '../../public/assets/blender-village/houses.json';
 import { CEMETERY, CEMETERY_GRAVES } from './cemetery';
 import { receivingBay, STRETCHERS } from './funerary';
 import { NightArt, watcherFigure } from './nightArt';
@@ -390,49 +391,9 @@ export function buildVillageWorld(
   colliders.push({ minX: 26.2, maxX: 30.6, minZ: 18.8, maxZ: 22.4 });
 
   // 6. Flanking & Perimeter Village Houses + Stone Courtyard Walls
-  const houseConfigs: {
-    x: number;
-    z: number;
-    rotY: number;
-    w: number;
-    d: number;
-    h: number;
-    style: HouseStyle;
-  }[] = [
-    { x: CORE_HOME_CENTRES[0][0], z: CORE_HOME_CENTRES[0][1], rotY: -Math.PI / 2, w: 6.2, d: 5.4, h: 4.3, style: 'cumba' },
-    { x: CORE_HOME_CENTRES[1][0], z: CORE_HOME_CENTRES[1][1], rotY: Math.PI / 2, w: 5.6, d: 4.8, h: 3.9, style: 'himis' },
-    { x: CORE_HOME_CENTRES[2][0], z: CORE_HOME_CENTRES[2][1], rotY: -Math.PI / 2 + 0.08, w: 5.8, d: 5.0, h: 4.0, style: 'tas' },
-    { x: CORE_HOME_CENTRES[3][0], z: CORE_HOME_CENTRES[3][1], rotY: Math.PI / 2 - 0.12, w: 6.0, d: 5.2, h: 4.1, style: 'cumba' },
-    { x: CORE_HOME_CENTRES[4][0], z: CORE_HOME_CENTRES[4][1], rotY: -Math.PI * 0.6, w: 6.4, d: 5.4, h: 4.2, style: 'tas' },
-    { x: CORE_HOME_CENTRES[5][0], z: CORE_HOME_CENTRES[5][1], rotY: Math.PI * 0.45, w: 5.8, d: 5.0, h: 4.0, style: 'himis' },
-    { x: CORE_HOME_CENTRES[6][0], z: CORE_HOME_CENTRES[6][1], rotY: -Math.PI * 0.25, w: 6.0, d: 5.2, h: 4.1, style: 'himis' },
-    { x: CORE_HOME_CENTRES[7][0], z: CORE_HOME_CENTRES[7][1], rotY: Math.PI * 0.35, w: 5.8, d: 5.0, h: 4.0, style: 'tas' },
-  ];
-  OUTER_HOMES.forEach(([x, z, rotY], i) =>
-    houseConfigs.push({
-      x,
-      z,
-      rotY,
-      w: 5.2 + (i % 3) * 0.4,
-      d: 4.3 + (i % 2) * 0.3,
-      h: 3.7 + (i % 3) * 0.25,
-      style: (['himis', 'tas', 'cumba'] as const)[i % 3],
-    }),
-  );
   const homes: Home[] = [];
-  houseConfigs.forEach((hc, i) => {
-    const { home, walls } = buildHome(hc, i + 1, groundHeightAt(hc.x, hc.z), craft);
-    homes.push(home);
-    const houseGeometries = new Set<THREE.BufferGeometry>();
-    const collectHouse = (node: THREE.Object3D) => {
-      if (node instanceof THREE.Mesh) houseGeometries.add(node.geometry);
-      node.children.forEach(collectHouse);
-    };
-    collectHouse(home.root);
-    disposables.push({ dispose: () => houseGeometries.forEach(g => g.dispose()) });
-    cells.add(scene, home.root, 34, 58);
-    colliders.push(...walls);
-  });
+  // Houses are supplied by the Blender village.
+  for (const b of blenderHouses) colliders.push({ minX: b.x1, maxX: b.x2, minZ: b.z1, maxZ: b.z2 });
 
   const stoneWallMat = new THREE.MeshStandardMaterial({
     map: textures.stone,
