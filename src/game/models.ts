@@ -389,6 +389,8 @@ export function createAbandonedHouse(
   doorPivot.add(doorMesh, knob);
   g.add(doorPivot);
 
+  // The Blender house replaces the exterior shell.
+  for (const child of [...g.children]) if (child !== doorPivot) g.remove(child);
   face(doorPivot, craft.door, 1.54, 2.1, 0.049, 1.05, 0.77, Math.PI / 2);
   for (const x of [-1.55, 1.45])
     craft.window(g, x, 1.84, rd / 2 + 0.124, 0.9, 1.19, 0, craft.shutters[2], x < 0);
@@ -598,7 +600,10 @@ export function createMosqueAndGasilhane(
   minaret.add(minPlinth, minShaft, minBalcony, minUpperMesh, minCap, minFinial);
   mosqueGroup.add(minaret);
 
-  root.add(mosqueGroup);
+  // The authored village mosque supplies the exterior. Keep the interactive door.
+  mosqueGroup.remove(mosqueDoorPivot);
+  mosqueDoorPivot.position.z -= 5.7;
+  root.add(mosqueDoorPivot);
 
   // --- B. GASILHANE ---
   const gasilGroup = new THREE.Group();
@@ -924,6 +929,12 @@ export function createMosqueAndGasilhane(
   gasilGroup.add(ceilingCord, ceilingBulb, ceilingLight);
 
   gasilGroup.add(tenesir);
+  // Keep mission objects and controls; the village GLB supplies the building shell.
+  const retained = new Set<THREE.Object3D>([
+    doorPivot, shutterPivot, windowGlowMesh, windowShadowFigure, tenesir,
+    basinGroup, vigilStand, drainGroup, ceilingLight, porchLanternLight,
+  ]);
+  for (const child of [...gasilGroup.children]) if (!retained.has(child)) gasilGroup.remove(child);
   root.add(gasilGroup);
 
   bakeStaticChildrenByMaterial(
@@ -1094,6 +1105,8 @@ export function createMuhtarHouse(textures: VillageTextures, craft: VillageCraft
   craft.plate(g, 'MUHTARLIK', 1.28, 0.32, -rw / 2 - 0.124, 2.52, 0, -Math.PI / 2);
   for (const x of [-1.66, 1.42]) craft.window(g, x, 1.88, rd / 2 + 0.124, 1.03, 1.22);
 
+  // Retain the interactive door and furnishings inside the authored house.
+  for (const child of [...g.children]) if (child !== doorPivot) g.remove(child);
   const desk = new THREE.Group();
   desk.position.set(1.2, 0.16, -0.2);
   const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.09, 2.1), officeWood);
@@ -1532,6 +1545,7 @@ export function createClinicBuilding(
   doorPivot.add(doorMesh, knob);
   g.add(doorPivot);
 
+  for (const child of [...g.children]) if (child !== doorPivot) g.remove(child);
   // Stainless steel autopsy table holding Case II (Şoför Mahmut)
   const tableBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.74, 0.72), steelMat);
   tableBase.position.set(0.4, 0.53, 0);
@@ -1660,6 +1674,14 @@ export function createWatermillAndBridge(textures: VillageTextures, bridgeFinish
   block(millGroup, woodMat, rw + 0.5, 0.13, 0.16, 0, rh, rd / 2 + 0.18, 1.8);
   block(millGroup, woodMat, rw + 0.5, 0.13, 0.16, 0, rh, -rd / 2 - 0.18, 1.8);
 
+  // Replace the procedural shell with the authored mill; retain gameplay objects.
+  for (const child of [...millGroup.children]) millGroup.remove(child);
+  const interiorFloor = new THREE.Mesh(new THREE.BoxGeometry(rw, .16, rd), woodMat);
+  interiorFloor.position.y = .08;
+  const interiorCeiling = new THREE.Mesh(new THREE.BoxGeometry(rw, .12, rd), woodMat);
+  interiorCeiling.position.y = rh - .06;
+  millGroup.add(interiorFloor, interiorCeiling);
+
   const doorPivot = new THREE.Group();
   doorPivot.position.set(rw / 2, 0.16, -0.78);
   const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.15, 1.54), woodMat);
@@ -1760,40 +1782,6 @@ export function createCemeteryHillAndCrypt(textures: VillageTextures, art: Night
     roughness: 0.82,
   });
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x282c31, roughness: 0.42, metalness: 0.85 });
-
-  // Outer low stone graveyard walls
-  const northFence = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.9, 0.45), stoneMat);
-  northFence.position.set(0, 0.45, -6.5);
-  const westFence = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.9, 13.0), stoneMat);
-  westFence.position.set(-6.2, 0.45, 0);
-  group.add(northFence, westFence);
-
-  // Additional Ottoman stone steles + freshly dug grave mound
-  CEMETERY_GRAVES.forEach(([gx, gz], idx) => {
-    // Cut stone rather than a whole masonry-wall photograph stretched over each small marker.
-    const graveMat = getSharedVillageMaterials(textures).graveStoneMat;
-    block(group, graveMat, 0.52, 0.16, 1.35, gx, 0.08, gz, 1.4);
-    const h = 1.05 + (idx % 3) * 0.18;
-    const stele = block(group, graveMat, 0.32, h, 0.13, gx, 0.16 + h / 2, gz - 0.52, 1.4);
-    stele.rotation.z = (idx % 2 === 0 ? 1 : -1) * 0.04;
-    // Rounded tops and shallow carved lines are part of the same grave footprint.
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), graveMat);
-    cap.scale.set(1, 0.65, 0.4);
-    cap.position.set(gx, 0.16 + h, gz - 0.52);
-    group.add(cap);
-    for (let line = 0; line < 3; line++)
-      block(group, timberMat, 0.18 - line * 0.02, 0.012, 0.01, gx, 0.16 + h * (0.68 - line * 0.1), gz - 0.585);
-  });
-
-  // Freshly dug grave mound + pit
-  const mound = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.58, 1.65, 8),
-    new THREE.MeshStandardMaterial({ color: 0x2b2016, roughness: 0.96 }),
-  );
-  mound.rotation.x = Math.PI / 2;
-  mound.scale.set(1.2, 1, 0.42);
-  mound.position.set(3.2, 0.14, 0.4);
-  group.add(mound);
 
   // Walk-in Taş Mahzen (Stone Morgue Vault) at local (0, 0, -2.5) facing South (+Z)
   const crypt = new THREE.Group();

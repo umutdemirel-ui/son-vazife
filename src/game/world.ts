@@ -1,6 +1,6 @@
 import type { Home } from './homes';
 import blenderHouses from '../../public/assets/blender-village/houses.json';
-import { CEMETERY, CEMETERY_GRAVES } from './cemetery';
+import { CEMETERY } from './cemetery';
 import { receivingBay, STRETCHERS } from './funerary';
 import { NightArt, watcherFigure } from './nightArt';
 import { CLINIC, MUHTAR, CORE_HOME_CENTRES, OUTER_HOMES, type Outpost } from './valley';
@@ -341,7 +341,7 @@ export function buildVillageWorld(
   const millAndBridge = createWatermillAndBridge(textures);
   const bridgePos = new THREE.Vector3(-24.0, 0.05, 8.0);
   millAndBridge.bridgeGroup.position.copy(bridgePos);
-  cells.add(scene, millAndBridge.bridgeGroup, 28, 51);
+  // The bridge is part of the Blender landscape.
 
   const millPos = new THREE.Vector3(-36.0, groundHeightAt(-36.0, 8.0), 8.0);
   millAndBridge.millGroup.position.copy(millPos);
@@ -349,8 +349,8 @@ export function buildVillageWorld(
 
   colliders.push(
     // Bridge railings (North & South)
-    { minX: -27.4, maxX: -20.6, minZ: 6.28, maxZ: 6.56 },
-    { minX: -27.4, maxX: -20.6, minZ: 9.44, maxZ: 9.72 },
+
+
     // Watermill walls (Doorway on East wall x=-32.9, z: 7.2..8.8)
     { minX: -39.3, maxX: -38.85, minZ: 4.95, maxZ: 11.05 }, // Mill West
     { minX: -39.2, maxX: -32.8, minZ: 4.9, maxZ: 5.35 }, // Mill North
@@ -366,11 +366,6 @@ export function buildVillageWorld(
   const cemetery = createCemeteryHillAndCrypt(textures, nightArt);
   cemetery.group.position.copy(cemPos);
   cells.add(scene, cemetery.group, 26, 50);
-
-  // Match the physical grave plinths; leave the paths and crypt doorway clear.
-  for (const [x, z] of CEMETERY_GRAVES) {
-    colliders.push(houseFootprint(CEMETERY.x + x, CEMETERY.z + z, 0.52, 1.35, 0));
-  }
 
   // Crypt local center (1.6, 0, -3.2) => world (-32.4, y, -39.2), cw=4.6, cd=4.8
   colliders.push(...translateColliders(cemPos, [
@@ -390,116 +385,14 @@ export function buildVillageWorld(
   cells.add(scene, crashSite.group, 24, 43);
   colliders.push({ minX: 26.2, maxX: 30.6, minZ: 18.8, maxZ: 22.4 });
 
-  // 6. Flanking & Perimeter Village Houses + Stone Courtyard Walls
+  // Village houses and courtyard details are supplied by the Blender scene.
   const homes: Home[] = [];
-  // Houses are supplied by the Blender village.
   for (const b of blenderHouses) colliders.push({ minX: b.x1, maxX: b.x2, minZ: b.z1, maxZ: b.z2 });
-
   const stoneWallMat = new THREE.MeshStandardMaterial({
-    map: textures.stone,
-    normalMap: textures.stoneNormal,
-    normalScale: new THREE.Vector2(0.95, 0.95),
-    roughness: 0.9,
+    map: textures.stone, normalMap: textures.stoneNormal, roughness: 0.9,
   });
   disposables.push(stoneWallMat);
-  // Village Storytelling Micro-Props & District Signposts
-  [
-    { x: -10.4, z: 9.65, rot: 0 },
-    { x: -10.8, z: -7.25, rot: 0 },
-    { x: 7.5, z: 4.2, rot: Math.PI / 2 },
-  ].forEach((fw) => {
-    const stack = createFirewoodStack(textures);
-    stack.position.set(fw.x, groundHeightAt(fw.x, fw.z), fw.z);
-    stack.rotation.y = fw.rot;
-    cells.add(scene, stack, 14, 25);
-  });
-
-  (
-    [
-      { x: 1.5, z: -49, rot: 0.2, text: 'MUHTARLIK' },
-      { x: -3.1, z: 10.5, rot: 0.3, text: '←  DEĞİRMEN' },
-      { x: 2.8, z: -23.0, rot: -0.4, text: 'SAĞLIK OCAĞI' },
-      { x: -2.6, z: -28.0, rot: 0.45, text: 'MEZARLIK  ←' },
-      { x: 3.1, z: 15.2, rot: -0.35, text: 'ÇEŞME  →' },
-    ] as const
-  ).forEach((sp) => {
-    const post = createDistrictSignpost(craft, sp.text);
-    post.position.set(sp.x, groundHeightAt(sp.x, sp.z), sp.z);
-    post.rotation.y = sp.rot;
-    cells.add(scene, post, 19, 33);
-  });
-
-  const mosqueBench = createVillageBench(craft);
-  mosqueBench.position.set(-4.35, groundHeightAt(-4.35, 1.8), 1.8);
-  mosqueBench.rotation.y = Math.PI / 2;
-  cells.add(scene, mosqueBench, 19, 30);
-  colliders.push({ minX: -4.7, maxX: -4.0, minZ: 0.9, maxZ: 2.7 });
-
-  const fountainBench = createVillageBench(craft);
-  fountainBench.position.set(4.5, groundHeightAt(4.5, 15.1), 15.1);
-  fountainBench.rotation.y = -Math.PI / 2;
-  cells.add(scene, fountainBench, 19, 30);
-  colliders.push({ minX: 4.15, maxX: 4.85, minZ: 14.2, maxZ: 16.0 });
-
-  const jug1 = createClayJug(textures);
-  jug1.position.set(4.06, groundHeightAt(4.06, 13.7), 13.7);
-  const jug2 = createClayJug(textures);
-  jug2.position.set(abandonedPos.x + 3.55, abandonedPos.y + 0.14, abandonedPos.z + 1.15);
-  cells.add(scene, jug1, 13, 24);
-  cells.add(scene, jug2, 13, 24);
-
-  // 7. Village Entrance Sign ("KUZDAĞ KÖYÜ - RAKIM 1480 m")
-  const signGroup = new THREE.Group();
-  const signX = -3.6;
-  const signZ = 20.8;
-  signGroup.position.set(signX, groundHeightAt(signX, signZ), signZ);
-  signGroup.rotation.y = 0.35;
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x3b4045, roughness: 0.6, metalness: 0.7 });
-  const signMat = new THREE.MeshStandardMaterial({ map: textures.sign, roughness: 0.45 });
-  const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), postMat);
-  postL.position.set(-0.65, 1.1, 0);
-  const postR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), postMat);
-  postR.position.set(0.65, 1.1, 0);
-  const board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 0.06), signMat);
-  board.position.set(0, 1.95, 0);
-  signGroup.add(postL, postR, board);
-  signGroup.updateMatrixWorld(true);
-  signGroup.traverse((o) => {
-    o.matrixAutoUpdate = false;
-  });
-  scene.add(signGroup);
-  disposables.push(postMat, signMat);
-
-  // 8. Stone Village Fountain (Çeşme) at (4.8, y, 12.5)
   const fountainPos = new THREE.Vector3(4.8, groundHeightAt(4.8, 12.5), 12.5);
-  const fountain = craft.fountain();
-  fountain.position.copy(fountainPos);
-  fountain.rotation.y = -Math.PI / 2;
-  fountain.updateMatrix();
-  fountain.matrixAutoUpdate = false;
-  cells.add(scene, fountain, 32, 55);
-  colliders.push({ minX: 4.0, maxX: 5.6, minZ: 11.2, maxZ: 13.8 });
-
-  // A low open stone well, separate from the usable fountain and its evidence.
-  const well = new THREE.Group();
-  const wellX = -3.1, wellZ = -10.5;
-  well.position.set(wellX, groundHeightAt(wellX, wellZ), wellZ);
-  const wellGeo = new THREE.CylinderGeometry(0.92, 0.97, 0.82, 12, 1, true);
-  const wellTopGeo = new THREE.TorusGeometry(0.77, 0.17, 8, 12);
-  const wellDarkGeo = new THREE.CircleGeometry(0.68, 12);
-  const wellWood = new THREE.MeshStandardMaterial({ color: 0x4e3e2e, roughness: 0.98 });
-  const wellDark = new THREE.MeshBasicMaterial({ color: 0x151713 });
-  const wall = new THREE.Mesh(wellGeo, stoneWallMat); wall.position.y = 0.41;
-  const rim = new THREE.Mesh(wellTopGeo, stoneWallMat); rim.rotation.x = Math.PI / 2; rim.position.y = 0.83;
-  const hole = new THREE.Mesh(wellDarkGeo, wellDark); hole.rotation.x = -Math.PI / 2; hole.position.y = 0.67;
-  well.add(wall, rim, hole);
-  const postGeo = new THREE.BoxGeometry(0.12, 1.45, 0.12);
-  for (const x of [-0.85, 0.85]) { const post = new THREE.Mesh(postGeo, wellWood); post.position.set(x, 1.1, 0); well.add(post); }
-  const crossGeo = new THREE.CylinderGeometry(0.09, 0.09, 1.85, 8);
-  const cross = new THREE.Mesh(crossGeo, wellWood); cross.rotation.z = Math.PI / 2; cross.position.y = 1.75; well.add(cross);
-  cells.add(scene, well, 28, 45);
-  colliders.push({ minX: wellX - 0.94, maxX: wellX + 0.94, minZ: wellZ - 0.94, maxZ: wellZ + 0.94 });
-  disposables.push(wellGeo, wellTopGeo, wellDarkGeo, postGeo, crossGeo, wellWood, wellDark);
 
   // 9. Exterior Yard Drain near Gasilhane (Rule 2 Trap)
   const yardDrainGroup = new THREE.Group();
@@ -520,70 +413,8 @@ export function buildVillageWorld(
 
   // 10. Street Lamps across all 5 Districts + Overhead Utility Poles
   const streetLights: WorldHandles['streetLights'] = [];
-  [
-    { x: -4.2, z: 6.2, rot: 0, base: 6.8 },
-    { x: 4.1, z: -12.2, rot: Math.PI, base: 6.6 },
-    { x: 3.9, z: 17.5, rot: Math.PI, base: 5.4 },
-    { x: -4.0, z: -17.5, rot: 0, base: 5.2 },
-    { x: 13.5, z: -24.5, rot: -Math.PI / 2, base: 5.6 }, // Clinic road
-    { x: CLINIC.x - 5.2, z: CLINIC.z - 1.5, rot: 0, base: 6.0 }, // Clinic courtyard
-    { x: -19.5, z: 6.0, rot: Math.PI / 2, base: 5.2 }, // Bridge head
-    { x: -26.5, z: -33.2, rot: 0.3, base: 4.8 }, // Cemetery hill approach
-    { x: 46.7, z: -54.2, rot: 0, base: 4.5 }, // Mektep yard
-    { x: 54.1, z: 32.3, rot: 1.15, base: 5.4 }, // Last platform
-    { x: -50.7, z: 46.8, rot: -0.52, base: 4.1 }, // Reach of the switchboard lamp
-    { x: 22.0, z: 18.2, rot: -0.4, base: 5.0 }, // Crash bend approach
-  ].forEach((lp) => {
-    const sl = createStreetLamp();
-    sl.group.position.set(lp.x, groundHeightAt(lp.x, lp.z), lp.z);
-    sl.group.rotation.y = lp.rot;
-    sl.light.intensity = lp.base;
-    cells.add(scene, sl.group, 28, 47);
-    streetLights.push({ light: sl.light, bulbMat: sl.bulbMat, baseIntensity: lp.base });
-  });
+  // Village lighting fixtures are supplied by the authored scene.
 
-  // The square is an older hamlet, not a modern avenue of utility poles.
-  // Wires remain available at the distant exchange, not across the central view.
-  const poleCoords: { x: number; z: number; rot: number }[] = [];
-  const poleTops: THREE.Vector3[] = [];
-  poleCoords.forEach((pc) => {
-    const { group, wireAttachY } = createUtilityPole(textures);
-    const py = groundHeightAt(pc.x, pc.z);
-    group.position.set(pc.x, py, pc.z);
-    group.rotation.y = pc.rot;
-    cells.add(scene, group, 23, 39);
-    poleTops.push(new THREE.Vector3(pc.x, py + wireAttachY, pc.z));
-    colliders.push({ minX: pc.x - 0.25, maxX: pc.x + 0.25, minZ: pc.z - 0.25, maxZ: pc.z + 0.25 });
-  });
-
-  const wiring = new THREE.Group();
-  const cableMat = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.7, metalness: 0.3 });
-  disposables.push(cableMat);
-  for (let i = 0; i < poleTops.length - 1; i++) {
-    const a = poleTops[i];
-    const b = poleTops[i + 1];
-    [-0.45, 0.45].forEach((offset) => {
-      const p0 = new THREE.Vector3(a.x + offset, a.y, a.z);
-      const p2 = new THREE.Vector3(b.x + offset, b.y, b.z);
-      const mid = p0.clone().lerp(p2, 0.5);
-      mid.y -= 0.78;
-      const cableGeo = new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3([p0, mid, p2]),
-        14,
-        0.016,
-        4,
-        false,
-      );
-      const cable = new THREE.Mesh(cableGeo, cableMat);
-      cable.updateMatrix();
-      cable.matrixAutoUpdate = false;
-      wiring.add(cable);
-      disposables.push(cableGeo);
-    });
-  }
-
-  bakeStaticChildrenByMaterial(wiring);
-  scene.add(wiring);
   // 11. Wooden Crate beside Gasilhane entrance
   const crateMesh = craft.chest(0.75, 0.65, 0.75);
   crateMesh.position.set(-6.1, groundHeightAt(-6.1, 4.4), 4.4);

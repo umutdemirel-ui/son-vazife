@@ -58,10 +58,30 @@ export function buildMountainTerrainAndForest(
       if (disposed) { release(model); return; }
       model.traverse(o => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.castShadow = name !== 'terrain'; } });
       map.add(model);
-    }).catch(error => console.error('Köy modeli yüklenemedi', name, error));
+    }).catch(error => console.error('KÃ¶y modeli yÃ¼klenemedi', name, error));
   };
   load('terrain');
-  load('landmarks');
+  load('market');
+  load('structures');
+  // Place the authored landmarks at the existing mission anchors.
+  // glTF uses Y-up, so its local Z is the negative Blender Y.
+  const landmark = (name: string, bx: number, by: number, x: number, z: number, sx: number, sy: number, sz: number) => {
+    void loader.loadAsync(`/assets/blender-village/${name}.glb`).then(({ scene: model }) => {
+      if (disposed) { release(model); return; }
+      const placement = new THREE.Group();
+      placement.position.set(x - 17.5, groundHeightAt(x,z), -(z + 28.5));
+      placement.scale.set(sx, sy, sz);
+      model.position.set(-bx, 0, by);
+      model.traverse(o => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.castShadow = true; } });
+      placement.add(model); map.add(placement);
+    }).catch(error => console.error('KÃ¶y yapÄ±sÄ± yÃ¼klenemedi', name, error));
+  };
+  landmark('house-shell', -16, -27, -10.8, -10.5, .65, .72, .65);
+  landmark('house-shell', -16, -27, 18, -57, .68, .72, .68);
+  landmark('house-shell', -16, -27, 32, -10, .76, .76, .76);
+  landmark('mosque', -6, 29, -10.5, 0.3, 0.48, 0.7, 0.48);
+  landmark('mill', 34.8, 16, -36, 8, 0.67, 0.7, 0.67);
+  landmark('cemetery', -48, 17.5, -34, -36, 0.65, 0.75, 0.65);
   // Load the closest sectors first and limit simultaneous downloads.
   const pending = new Set(chunkKeys);
   const cameraPosition = new THREE.Vector3();
@@ -84,7 +104,7 @@ export function buildMountainTerrainAndForest(
         if (disposed) { release(model); return; }
         model.traverse(o => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.castShadow = false; } });
         map.add(model);
-      }).catch(error => console.error('Köy bölgesi yüklenemedi', nearest, error)).finally(() => { inFlight--; });
+      }).catch(error => console.error('KÃ¶y bÃ¶lgesi yÃ¼klenemedi', nearest, error)).finally(() => { inFlight--; });
     }
   };
   function release(model: THREE.Object3D) {
